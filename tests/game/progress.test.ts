@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { LocalProgressStore, applyUpdate, emptySave, type SaveData } from '../../src/game/progress'
+import { LocalProgressStore, applyUpdate, emptySave, hasProgress, type SaveData } from '../../src/game/progress'
 
 function fake(init: Record<string, string> = {}, throws = false): Storage {
   const m = { ...init }
@@ -173,5 +173,23 @@ describe('read-modify-write (two tabs on one storage)', () => {
     st.setItem('logic-quest-save', '{oops')
     mem = applyUpdate(s, mem, solve('r2'))
     expect(Object.keys(mem.rooms).sort()).toEqual(['r1', 'r2'])
+  })
+})
+
+describe('hasProgress', () => {
+  it('is false for an empty save, whatever its metadata', () => {
+    expect(hasProgress(emptySave())).toBe(false)
+    expect(hasProgress({ ...emptySave(), savedAt: 5, resetGen: 3 })).toBe(false)
+  })
+  it('is true for every kind of progress', () => {
+    const e = emptySave()
+    for (const p of [{ rooms: { r: { solved: false, optimal: false, noHints: false } } }, { knowledge: ['k'] }, { flagged: ['f'] }, { openStages: ['s'] },
+      { bestRun: { s: 1 } }, { helped: { r: true as const } }, { lessons: { l: { stepId: 'a', done: false } } }, { drafts: { r: { nodes: [{ id: 'n', kind: 'AND' as const, x: 0, y: 0 }], wires: [] } } }])
+      expect(hasProgress({ ...e, ...p })).toBe(true)
+  })
+  it('counts a field added later (exam attempts) without a list to update, but not when it is empty', () => {
+    const e = emptySave() as unknown as Record<string, unknown>
+    expect(hasProgress({ ...e, exams: { attempts: [] } } as unknown as SaveData)).toBe(false)
+    expect(hasProgress({ ...e, exams: { attempts: [{ at: 1 }] } } as unknown as SaveData)).toBe(true)
   })
 })

@@ -21,6 +21,44 @@ describe('MERGE_RULES', () => {
   })
 })
 
+/**
+ * One fixture per SaveData field (the Record type makes a new field a compile error until it has one): local and
+ * remote each hold something the other lacks, and the merge must keep both.
+ */
+type Fixture = { local: Partial<SaveData>; remote: Partial<SaveData>; check: (m: SaveData) => void }
+const FIXTURES: Record<keyof SaveData, Fixture> = {
+  version: { local: {}, remote: {}, check: m => expect(m.version).toBe(1) },
+  rooms: { local: { rooms: { a: flag(true, false, false) } }, remote: { rooms: { b: flag(false, true, false), a: flag(false, false, true) } },
+    check: m => expect(m.rooms).toEqual({ a: flag(true, false, true), b: flag(false, true, false) }) },
+  chips: { local: { chips: { A: chip('A', 1) } }, remote: { chips: { B: chip('B', 1) } }, check: m => expect(Object.keys(m.chips).sort()).toEqual(['A', 'B']) },
+  drafts: { local: { drafts: { a: circ(1) } }, remote: { drafts: { b: circ(2) } }, check: m => expect(Object.keys(m.drafts).sort()).toEqual(['a', 'b']) },
+  knowledge: { local: { knowledge: ['k1'] }, remote: { knowledge: ['k2'] }, check: m => expect([...m.knowledge].sort()).toEqual(['k1', 'k2']) },
+  bestRun: { local: { bestRun: { s: 3, t: 1 } }, remote: { bestRun: { s: 5 } }, check: m => expect(m.bestRun).toEqual({ s: 5, t: 1 }) },
+  flagged: { local: { flagged: ['f1'] }, remote: { flagged: ['f2'] }, check: m => expect([...m.flagged].sort()).toEqual(['f1', 'f2']) },
+  helped: { local: { helped: { a: true } }, remote: { helped: { b: true } }, check: m => expect(m.helped).toEqual({ a: true, b: true }) },
+  lessons: { local: { lessons: { l1: { stepId: 's', done: true } } }, remote: { lessons: { l1: { stepId: 't', done: false }, l2: { stepId: 'u', done: true } } },
+    check: m => { expect(m.lessons.l1.done).toBe(true); expect(m.lessons.l2.done).toBe(true) } },
+  openStages: { local: { openStages: ['s1'] }, remote: { openStages: ['s2'] }, check: m => expect([...m.openStages].sort()).toEqual(['s1', 's2']) },
+  savedAt: { local: { savedAt: 3 }, remote: { savedAt: 9 }, check: m => expect(m.savedAt).toBe(9) },
+  resetGen: { local: { resetGen: 2 }, remote: { resetGen: 2 }, check: m => expect(m.resetGen).toBe(2) },
+}
+
+describe('every SaveData field keeps what both sides hold (typed per-field fixtures)', () => {
+  it('has a fixture for every field of emptySave()', () => {
+    expect(Object.keys(FIXTURES).sort()).toEqual(Object.keys(emptySave()).sort())
+  })
+  for (const [field, fx] of Object.entries(FIXTURES)) {
+    it(field, () => {
+      const l = mk(fx.local), r = mk(fx.remote)
+      fx.check(mergeSaves(l, r))
+      fx.check(mergeSaves(r, l))
+    })
+  }
+  it('a merge rule is code, not a label: a field outside SaveData is never given one by accident', () => {
+    for (const rule of Object.values(MERGE_RULES)) expect(typeof rule).toBe('function')
+  })
+})
+
 describe('mergeSaves field rules', () => {
   it('rooms: per-flag OR, union of rooms', () => {
     const a = mk({ rooms: { r1: flag(true, false, true), r2: flag(true, false, false) } })

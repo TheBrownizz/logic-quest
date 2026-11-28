@@ -52,6 +52,24 @@ export function emptySave(): SaveData {
   return { version: 1, rooms: {}, chips: {}, drafts: {}, knowledge: [], bestRun: {}, flagged: [], helped: {}, lessons: {}, openStages: [], savedAt: 0, resetGen: 0 }
 }
 
+/** Fields that say nothing about what the player did (so they never count as progress). */
+const META_FIELDS: (keyof SaveData)[] = ['version', 'savedAt', 'resetGen']
+
+function nonEmpty(v: unknown): boolean {
+  if (Array.isArray(v)) return v.length > 0
+  if (typeof v === 'object' && v !== null) return Object.values(v).some(nonEmpty)
+  return v !== undefined && v !== null
+}
+
+/**
+ * True when the save holds anything the player earned or made. Derived from the save's own fields (every key of
+ * `emptySave()` except the metadata ones), so a field added later (e.g. exam attempts) counts without a list to update.
+ */
+export function hasProgress(d: SaveData): boolean {
+  const rec = d as unknown as Record<string, unknown>
+  return Object.keys(rec).filter(k => !META_FIELDS.includes(k as keyof SaveData)).some(k => nonEmpty(rec[k]))
+}
+
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const isStrArr = (v: unknown): v is string[] => Array.isArray(v) && v.every(x => typeof x === 'string')
 

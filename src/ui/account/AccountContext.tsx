@@ -4,7 +4,7 @@ import { isCloudConfigured, loadSupabase } from '../../cloud/client'
 import { SyncEngine, type SyncStatus } from '../../cloud/sync'
 import type { SupabaseLike, SupabaseSession } from '../../cloud/types'
 import { mergeSaves } from '../../game/merge'
-import { LocalProgressStore, type ProgressStore, type SaveData } from '../../game/progress'
+import { LocalProgressStore, hasProgress, type ProgressStore, type SaveData } from '../../game/progress'
 import { SaveProvider, guestStore, useSave, useSaveInternal } from '../save'
 import { AttachGuestDialog } from './AttachGuestDialog'
 
@@ -37,12 +37,6 @@ const toUser = (s: SupabaseSession | null): AccountUser | null => {
   if (!s) return null
   const m = s.user.user_metadata ?? {}
   return { id: s.user.id, email: s.user.email ?? '', name: m.full_name ?? m.name ?? s.user.email ?? '' }
-}
-
-/** True when a save holds anything the player earned or made (so it is worth asking about). */
-export function hasProgress(d: SaveData): boolean {
-  return [d.rooms, d.chips, d.drafts, d.bestRun, d.helped, d.lessons].some(o => Object.keys(o).length > 0) ||
-    [d.knowledge, d.flagged, d.openStages].some(a => a.length > 0)
 }
 
 const attachKey = (uid: string) => `lq-ui:attach:${uid}`
