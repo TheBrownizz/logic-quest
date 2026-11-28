@@ -38,7 +38,7 @@ export function LatchToy({ config, onState }: WidgetProps<LatchToyConfig, LatchT
     if (config.kind === 'JK') return ['K', 'J', 'E']
     return n
   })()
-  const labelOf = (nm: string) => (config.kind === 'SR-NAND' && !config.enable && (nm === 'S' || nm === 'R') ? `${nm}\u2019` : nm)
+  const labelOf = (nm: string) => (config.kind === 'SR-NAND' && !config.enable && (nm === 'S' || nm === 'R') ? `${nm}'` : nm)
   const n = names.length
   const H = Math.max(200, 64 + n * 52)
   const ys = names.map((_, i) => 52 + i * ((H - 104) / Math.max(1, n - 1)))
@@ -52,7 +52,7 @@ export function LatchToy({ config, onState }: WidgetProps<LatchToyConfig, LatchT
   const slot = (cy: number, k: number, total: number) => cy + (k - (total - 1) / 2) * (total === 3 ? 16 : 24)
   const coreName = d.core
 
-  const status = forb ? 'מצב אסור: Q ו-Q\u2019 שווים' : race ? 'מרוץ: Q מתנדנד כל עוד E פתוח' : unk ? 'לא מוגדר: Q יתייצב ל-0 או ל-1 באופן לא צפוי' : `Q = ${st.q}`
+  const status = forb ? 'מצב אסור: Q ו-\u2066Q\'\u2069 שווים' : race ? 'מרוץ: Q מתנדנד כל עוד E פתוח' : unk ? 'לא מוגדר: Q יתייצב ל-0 או ל-1 באופן לא צפוי' : `Q = ${st.q}`
   const set = (name: string, v: Bit) => setSt(setInput(st, config, name, v))
 
   const preGate = (g: NonNullable<typeof d.top>, cy: number, isTop: boolean) => {

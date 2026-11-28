@@ -30,6 +30,13 @@ describe('boss bank', () => {
     // the sample questions keep their reasons, only reordered
     expect(q(1).b.reasons[q(1).b.correctReason]).toContain('מעריך מוטה 0 יחד עם מנטיסה 0')
   })
+  it('q15 (latch-D waveform) reviews the stage-6 latch-D waveform room and the level-vs-edge lesson', () => {
+    const rooms = switchingWorld.stages.flatMap(st => st.rooms.map(r => ({ st: st.id, r })))
+    const target = rooms.find(x => x.r.id === q(15).review.room)!
+    expect(target.st).toBe('sw-6-latches')
+    expect(target.r.puzzle).toMatchObject({ type: 'waveform', kind: 'latch-D' })
+    expect(q(15).review.lesson).toBe('sw-6-l3')
+  })
   it('kmap minimal cover is smaller than the minterm count', () => {
     for (const x of bank) if (x.a.type === 'kmap') expect(minimizeSOP(x.a.nVars, x.a.minterms, x.a.dontCares).length).toBeLessThan(x.a.minterms.length)
   })

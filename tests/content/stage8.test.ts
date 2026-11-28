@@ -212,28 +212,42 @@ describe('stage 8: lessons', () => {
     expect(opt(l, 'one-ff')).toMatch(/^כן/)
     expect([q(l, 'q1'), q(l, 'q2'), q(l, 'q3'), q(l, 'q6')]).toEqual(['3', '3', '4', '1'])
   })
+  /** Whitespace collapsed and dropped around operators, so spacing or a line break cannot hide a giveaway. */
+  const norm = (t: string) => t.replace(/\s+/g, ' ').replace(/ ?([=→+,{}·]) ?/g, '$1').trim()
+  /** Every `{…}` group of a text, each with its members sorted (so `{S2, S0}` matches `{S0, S2}`). */
+  const groupKey = (members: string[]) => [...members].map(m => m.trim()).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).join(',')
+  const groupsIn = (t: string) => new Set([...t.matchAll(/\{([^{}]*)\}/g)].map(m => groupKey(m[1].split(','))))
+  it('the giveaway guard sees through spacing and member order', () => {
+    expect(norm('DA  =  B X\'\n+ A')).toBe(norm("DA = B X' + A"))
+    expect(norm('01 1 →\n 10  0')).toBe(norm('01 1 → 10 0'))
+    expect(groupsIn(clean('קבוצה { S2 ,S0, S10 } ושם')).has(groupKey(['S0', 'S2', 'S10']))).toBe(true)
+  })
   it('lessons never state any room\'s full answer (rows, equation sets, partitions)', () => {
     const strs = (v: unknown): string[] => typeof v === 'string' ? [v] : Array.isArray(v) ? v.flatMap(strs) : v && typeof v === 'object' ? Object.values(v).flatMap(strs) : []
-    const text = clean(strs(lessons).join('\n'))
+    const raw = clean(strs(lessons).join('\n'))
+    const text = norm(raw)
+    const groups = groupsIn(raw)
     const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     const bin = (v: number, n: number) => v.toString(2).padStart(n, '0')
     for (const room of stage.rooms) {
       const p = room.puzzle
       if (p.type === 'state-table') {
         const t = tableOf(p.machine)
-        const all = askedRows(t, p.rows).map(r => `${bin(r.state, t.stateBits)} ${r.input} → ${bin(r.next!, t.stateBits)} ${r.out}`)
+        const all = askedRows(t, p.rows).map(r => norm(`${bin(r.state, t.stateBits)} ${r.input} → ${bin(r.next!, t.stateBits)} ${r.out}`))
         expect(all.every(x => text.includes(x)), `${room.id}: every row of its table appears in a lesson`).toBe(false)
       } else if (p.type === 'fsm-equations') {
         const t = tableOf(p.machine)
         const vars = varsOf(t)
         const eqs = designFunctions(t, p.ff ?? 'D').map(f => ({ f, text: `${f.name} = ${formatSOP(minimizeSOP(vars.length, f.minterms, f.dontCares), vars)}` }))
-        const found = (e: { text: string }) => new RegExp(esc(e.text) + "(?![A-Za-z'])").test(text)
+        const found = (e: { text: string }) => new RegExp(esc(norm(e.text)) + "(?![A-Za-z'])").test(text)
         expect(eqs.every(found), `${room.id}: the full equation set appears in a lesson`).toBe(false)
         for (const e of eqs) if (e.f.kind === 'ff' && e.text.split('=')[1].replace(/[^A-Za-z]/g, '').length >= 2) expect(found(e), `${room.id}: ${e.text} appears in a lesson`).toBe(false)
       } else if (p.type === 'state-reduce') {
         const part = reduceStates(tableOf(p.machine))
-        const g = (grp: number[]) => `{${grp.map(x => `S${x}`).join(', ')}}`
-        for (const grp of part.filter(x => x.length > 1)) expect(text.includes(g(grp)), `${room.id}: group ${g(grp)} appears in a lesson`).toBe(false)
+        for (const grp of part.filter(x => x.length > 1)) {
+          const members = grp.map(x => `S${x}`)
+          expect(groups.has(groupKey(members)), `${room.id}: group {${members.join(', ')}} appears in a lesson (in some order)`).toBe(false)
+        }
       }
     }
     // and the practice step of lesson 1 uses the 010 machine, not the 101 machine of r4-r6

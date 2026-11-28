@@ -52,7 +52,7 @@ const l1: Lesson = {
     },
     widgetStep({
       id: 'set', widget: 'LatchToy',
-      prompt: 'הדליקו את S. שימו לב איך Q עולה ל-1 ואיך Q׳ יורד: היציאות נוסעות במשוב אחת אל השנייה.',
+      prompt: `הדליקו את S. שימו לב איך Q עולה ל-1 ואיך ${ltr("Q'")} יורד: היציאות נוסעות במשוב אחת אל השנייה.`,
       config: { kind: 'SR-NOR' }, goal: { kind: 'q', value: 1 },
       example: ex({ S: 1, R: 0 }, 1),
     }),
@@ -102,7 +102,7 @@ const l1: Lesson = {
     },
     widgetStep({
       id: 'nand-reset', widget: 'LatchToy',
-      prompt: `בנעילת NAND ה-Q מתחיל ב-1. אפסו אותו. המתגים מציגים את S׳ ו-R׳: הם מתחילים ב-1, כי זה מצב ההחזקה.`,
+      prompt: `בנעילת NAND ה-Q מתחיל ב-1. אפסו אותו. המתגים מציגים את ${ltr("S'")} ו-${ltr("R'")}: הם מתחילים ב-1, כי זה מצב ההחזקה.`,
       config: { kind: 'SR-NAND', q0: 1 }, goal: { kind: 'q', value: 0 },
       example: ex({ S: 1, R: 0 }, 0),
     }),

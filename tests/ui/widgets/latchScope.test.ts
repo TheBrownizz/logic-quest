@@ -87,7 +87,7 @@ describe('LatchToy drawing: every drawn gate obeys its gate function and agrees 
       expect(checked).toBeGreaterThan(3)
     })
   }
-  it('NOR latches feed R, K and D′ into the gate that outputs Q, and S, J, D into the Q’ gate (as in the room schematics)', () => {
+  it("NOR latches feed R, K and D' into the gate that outputs Q, and S, J, D into the Q' gate (as in the room schematics)", () => {
     const srcs = (c: lt.LatchToyConfig) => { const d = lt.drawn(c, lt.initial(c)); return [d.top?.inputs.map(i => i.src), d.bottom?.inputs.map(i => i.src)] }
     expect(srcs({ kind: 'SR-NOR', enable: true })).toEqual([['R', 'E'], ['S', 'E']])
     expect(srcs({ kind: 'D' })).toEqual([['~D', 'E'], ['D', 'E']])

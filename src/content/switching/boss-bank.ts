@@ -603,7 +603,7 @@ const newQuestions: ExamQuestion[] = [
       knowledge: `כש-${ltr('T = 1')} היציאה מתהפכת בכל קצה עולה, ולכן Q משלים מחזור (0 ואז 1) בכל שני מחזורי שעון: חצי מהתדר.`,
       source: syl(9),
     }),
-    review: { room: 'sw-6-r1' },
+    review: { room: 'sw-6-r3', lesson: 'sw-6-l3' },
   }),
   mk({
     id: Q('q16'), topic: 4,

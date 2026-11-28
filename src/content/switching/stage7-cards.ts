@@ -1,10 +1,9 @@
 import type { Card } from '../types'
 import { cardsFor, ltr } from './helpers'
 import { syl } from './syllabus'
-import { simulateMachine, FIVE, FOUR, MEALY01, SIX, classCount, minFlipFlops } from './stage7-rooms'
+import { simulateMachine, FIVE, FOUR, MEALY01, PARITY, SIX, classCount, minFlipFlops } from './stage7-rooms'
 import { tableOf } from '../../ui/lab/seqLogic'
 import { isMoore } from '../../logic/fsm'
-import { PARITY } from './stage7-rooms'
 
 const { claim, mcq } = cardsFor('sw-7-fsm')
 const SEQ = syl(9)
@@ -233,7 +232,7 @@ export const stage7Cards: Card[] = [
       'אף אחת, כי היציאה חייבת להשתנות עם הכניסה',
     ],
     correct: isMoore(tableOf(PARITY)) ? 0 : 1,
-    knowledge: 'בודקים כל מצב: אם כל שורותיו נותנות אותה יציאה לכל המצבים, זו Moore. אחרת, יציאה שמשתנה עם הכניסה היא Mealy.',
+    knowledge: 'אם בכל מצב כל השורות שלו נותנות אותה יציאה, זו Moore. אחרת, יציאה שמשתנה עם הכניסה היא Mealy.',
     source: SEQ,
   }),
 ]

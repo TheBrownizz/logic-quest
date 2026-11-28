@@ -51,9 +51,11 @@ test.describe('stage 8 rooms', () => {
       await expect(page.getByTestId('result-stars')).toHaveAttribute('aria-label', '3 מתוך 3 כוכבים')
     })
   }
-  test('sw-8-r9: six states in three groups (names do not matter)', async ({ page }) => {
+  test('sw-8-r9: six states in four groups (names do not matter)', async ({ page }) => {
     await page.goto('/#/room/sw-8-r9')
     const part = reduceStates(tableOf((room('sw-8-r9').puzzle as P<'state-reduce'>).machine))
+    expect(part.flat()).toHaveLength(6)
+    expect(part).toHaveLength(4)
     for (const [gi, g] of part.entries()) for (const s of g) await page.getByTestId(`reduce-${s}-${gi}`).click()
     await solved(page)
   })
