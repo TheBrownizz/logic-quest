@@ -592,6 +592,21 @@ describe('review hardening', () => {
     a.engine.stop()
   })
 
+  it('a first save too big for the server is not uploaded, shows the warning, and sets no retry timer', async () => {
+    const fake = new FakeSupabase()
+    const a = device(fake)
+    a.local.save({ ...emptySave(), knowledge: ['x'.repeat(950_000)] }) // the big save is what is on this device
+    a.engine.start(); await vi.advanceTimersByTimeAsync(300_000)
+    expect(a.engine.status).toBe('offline')
+    expect(fake.calls.upsert).toBe(0)
+    expect(vi.getTimerCount()).toBe(0)
+    a.change(d => ({ ...d, knowledge: ['small'] }))
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(a.engine.status).toBe('synced')
+    expect((fake.rows.get(U)!.data as SaveData).knowledge).toEqual(['small'])
+    a.engine.stop()
+  })
+
   it('A3: hiding the tab flushes a pending push at once', async () => {
     const fake = new FakeSupabase()
     const d = fakeDoc()

@@ -8,11 +8,16 @@ create table if not exists public.saves (
   updated_at timestamptz not null default now()
 );
 
--- A save is a few KB. Refuse anything absurd (the game also stops pushing above 900 KB and shows the warning sign).
+-- A save is a few KB. Refuse anything absurd. Measured as the JSON text (not jsonb's larger binary size);
+-- the game itself stops pushing above 900 KB and shows the warning sign, so this is only a backstop.
+-- Re-running this file replaces the older "saves_data_size" check, if an earlier version added it.
 do $$
 begin
-  if not exists (select 1 from pg_constraint where conname = 'saves_data_size' and conrelid = 'public.saves'::regclass) then
-    alter table public.saves add constraint saves_data_size check (pg_column_size(data) < 1000000);
+  if exists (select 1 from pg_constraint where conname = 'saves_data_size' and conrelid = 'public.saves'::regclass) then
+    alter table public.saves drop constraint saves_data_size;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'saves_data_text_size' and conrelid = 'public.saves'::regclass) then
+    alter table public.saves add constraint saves_data_text_size check (octet_length(data::text) < 2000000);
   end if;
 end $$;
 

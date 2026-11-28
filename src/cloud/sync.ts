@@ -211,7 +211,9 @@ export class SyncEngine {
       if (error) { this.fail(); return false }
       if (!row) {
         if (created) { this.fail(); return false }
-        const r = await this.client.from('saves').upsert({ user_id: this.userId, data: this.localSave(), rev: 0 }, { onConflict: 'user_id', ignoreDuplicates: true })
+        const first = this.localSave()
+        if (tooBig(first)) { this.blockTooBig(); return false }
+        const r = await this.client.from('saves').upsert({ user_id: this.userId, data: first, rev: 0 }, { onConflict: 'user_id', ignoreDuplicates: true })
         if (this.stopped || epoch !== this.epoch) return false
         if (r.error) { this.fail(); return false }
         continue
