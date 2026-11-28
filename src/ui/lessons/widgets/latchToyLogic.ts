@@ -8,6 +8,10 @@ import type { Bit } from '../../../logic/boolean'
  * Inputs by kind (the state's `inputs` holds exactly these keys, plus E when `enable`):
  * - 'SR-NOR':  S, R active high. 10 set, 01 reset, 00 hold, 11 forbidden (Q = Q' = 0).
  * - 'SR-NAND': S, R active low (drawn S', R'). 01 set, 10 reset, 11 hold, 00 forbidden (Q = Q' = 1).
+ *              With `enable` it is the gated latch (two extra NAND gates in front): S, R are then ACTIVE HIGH,
+ *              gated by E (E = 1: 10 set, 01 reset, 00 hold, 11 forbidden; E = 0: hold).
+ * Leaving the forbidden input (11 to 00 for NOR, 00 to 11 for NAND, or E falling) is indeterminate in reality:
+ * the state gets `indeterminate: true` until the next set or reset.
  * - 'D':       D (and E): Q follows D while enabled. Always has an enable (E).
  * - 'JK':      J, K (and E): 10 set, 01 reset, 00 hold, 11 toggles once per change into 11 while enabled
  *              (the real level-sensitive JK latch races; the widget shows one toggle and says so).
@@ -35,6 +39,8 @@ export interface LatchToyState {
   sawForbidden: boolean
   /** Times a JK latch toggled. */
   toggles: number
+  /** Left the forbidden input: the real latch settles to 0 or 1 unpredictably. Cleared by a set or reset. */
+  indeterminate?: boolean
 }
 export type LatchToyGoal =
   /** Reach Q = value. */
@@ -46,6 +52,15 @@ export type LatchToyGoal =
   /** Make a JK latch toggle at least `count` times. */
   | { kind: 'toggle'; count: number }
 
+/** NAND latch whose S, R are active high (the gated version). */
+const activeHigh = (c: LatchToyConfig): boolean => c.kind === 'SR-NAND' && c.enable === true
+/** The input value that means "inactive" for S and R. */
+export const idleOf = (c: LatchToyConfig): Bit => (c.kind === 'SR-NAND' && !c.enable ? 1 : 0)
+
+/** A level-sensitive JK latch with J = K = E = 1 does not settle: Q races (oscillates) while E stays 1. */
+export const isRacing = (c: LatchToyConfig, inputs: Record<string, Bit>): boolean =>
+  c.kind === 'JK' && inputs.J === 1 && inputs.K === 1 && inputs.E === 1
+
 export const hasEnable = (c: LatchToyConfig): boolean => c.enable === true || c.kind === 'D' || c.kind === 'JK'
 
 /** The input names of a configuration, in display order. */
@@ -56,7 +71,7 @@ export function inputNames(c: LatchToyConfig): string[] {
 
 /** The inputs at rest: hold for SR (NAND inputs idle at 1), E = 0. */
 export function initial(c: LatchToyConfig): LatchToyState {
-  const idle: Bit = c.kind === 'SR-NAND' ? 1 : 0
+  const idle = idleOf(c)
   const inputs = Object.fromEntries(inputNames(c).map(n => [n, n === 'E' ? 0 : idle])) as Record<string, Bit>
   const q = c.q0 ?? 0
   return { inputs, q, qn: (q ^ 1) as Bit, changes: 0, sawForbidden: false, toggles: 0 }
@@ -66,7 +81,7 @@ export function initial(c: LatchToyConfig): LatchToyState {
 export function isForbiddenInput(c: LatchToyConfig, inputs: Record<string, Bit>): boolean {
   if (hasEnable(c) && inputs.E === 0) return false
   if (c.kind === 'SR-NOR') return inputs.S === 1 && inputs.R === 1
-  if (c.kind === 'SR-NAND') return inputs.S === 0 && inputs.R === 0
+  if (c.kind === 'SR-NAND') return activeHigh(c) ? inputs.S === 1 && inputs.R === 1 : inputs.S === 0 && inputs.R === 0
   return false
 }
 
@@ -74,38 +89,47 @@ export function isForbiddenInput(c: LatchToyConfig, inputs: Record<string, Bit>)
 export function isHolding(c: LatchToyConfig, inputs: Record<string, Bit>): boolean {
   if (hasEnable(c) && inputs.E === 0) return true
   if (c.kind === 'SR-NOR' || c.kind === 'JK') return (c.kind === 'JK' ? inputs.J === 0 && inputs.K === 0 : inputs.S === 0 && inputs.R === 0)
-  if (c.kind === 'SR-NAND') return inputs.S === 1 && inputs.R === 1
+  if (c.kind === 'SR-NAND') return inputs.S === idleOf(c) && inputs.R === idleOf(c)
   return false
 }
 
 /** The state after setting input `name` to `v`. */
-export function setInput(s: LatchToyState, c: LatchToyConfig, name: string, v: Bit): LatchToyState {
-  const inputs = { ...s.inputs, [name]: v }
+export const setInput = (s: LatchToyState, c: LatchToyConfig, name: string, v: Bit): LatchToyState => setInputs(s, c, { [name]: v })
+
+/**
+ * The state after changing several inputs at the very same moment. Releasing both S and R out of the forbidden
+ * input together is the only way to leave it unpredictably; releasing one first leaves a defined set or reset.
+ */
+export function setInputs(s: LatchToyState, c: LatchToyConfig, changes: Record<string, Bit>): LatchToyState {
+  const inputs = { ...s.inputs, ...changes }
   const enabled = !hasEnable(c) || inputs.E === 1
   let q = s.q, qn = s.qn, toggles = s.toggles, sawForbidden = s.sawForbidden
+  let indeterminate = s.indeterminate === true
+  const wasForbidden = s.q === s.qn
   if (isForbiddenInput(c, inputs)) {
     const both: Bit = c.kind === 'SR-NOR' ? 0 : 1
-    q = both; qn = both; sawForbidden = true
+    q = both; qn = both; sawForbidden = true; indeterminate = false
   } else if (enabled) {
     const i = inputs
     let next: Bit | null = null
     if (c.kind === 'SR-NOR') next = i.S ? 1 : i.R ? 0 : null
-    else if (c.kind === 'SR-NAND') next = i.S === 0 ? 1 : i.R === 0 ? 0 : null
+    else if (c.kind === 'SR-NAND') next = activeHigh(c) ? (i.S ? 1 : i.R ? 0 : null) : (i.S === 0 ? 1 : i.R === 0 ? 0 : null)
     else if (c.kind === 'D') next = i.D
     else if (i.J && i.K) {
       const entered = !(s.inputs.J && s.inputs.K && (s.inputs.E ?? 1))
       if (entered) { next = (s.q ^ 1) as Bit; toggles++ }
     } else next = i.J ? 1 : i.K ? 0 : null
-    if (next !== null) { q = next; qn = (next ^ 1) as Bit }
-    else if (q === qn) qn = (q ^ 1) as Bit // leaving the forbidden state into hold: the latch settles (Q kept)
-  }
-  return { inputs, q, qn, toggles, sawForbidden, changes: s.changes + (q !== s.q ? 1 : 0) }
+    if (next !== null) { q = next; qn = (next ^ 1) as Bit; indeterminate = false }
+    else if (wasForbidden) { qn = (q ^ 1) as Bit; indeterminate = true }
+  } else if (wasForbidden) { qn = (q ^ 1) as Bit; indeterminate = true } // E fell while both outputs were equal
+  if (isRacing(c, inputs)) indeterminate = true // a level-sensitive JK latch with J = K = E = 1 oscillates: Q is not defined
+  return { inputs, q, qn, toggles, sawForbidden, indeterminate, changes: s.changes + (q !== s.q ? 1 : 0) }
 }
 
 export function isGoalMet(s: LatchToyState, g: LatchToyGoal, c: LatchToyConfig): boolean {
   switch (g.kind) {
-    case 'q': return s.q === g.value && s.qn !== s.q
-    case 'hold': return s.q === g.value && s.qn !== s.q && isHolding(c, s.inputs) && s.changes > 0
+    case 'q': return s.q === g.value && s.qn !== s.q && !s.indeterminate
+    case 'hold': return s.q === g.value && s.qn !== s.q && !s.indeterminate && isHolding(c, s.inputs) && s.changes > 0
     case 'forbidden': return s.sawForbidden && s.q === s.qn
     case 'toggle': return c.kind === 'JK' && s.toggles >= g.count
     default: return false

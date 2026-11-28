@@ -1,0 +1,22 @@
+/* ClockScope: theme tokens only. */
+.cs { display: grid; gap: 10px; }
+.cs-scroll { overflow-x: auto; max-width: 100%; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); padding: 6px 0; }
+.cs-scroll:focus-visible { outline: 2px solid var(--amber); }
+.cs-svg { display: block; }
+.cs-grid { stroke: var(--border); stroke-width: 1; stroke-dasharray: 2 4; }
+.cs-open { fill: color-mix(in srgb, var(--amber) 10%, transparent); }
+.cs-cursor { fill: color-mix(in srgb, var(--text) 9%, transparent); stroke: var(--amber); stroke-width: 1.5; }
+.cs-lbl { fill: var(--muted); font: 700 12px var(--font-mono); }
+.cs-trace { fill: none; stroke: var(--text); stroke-width: 2.5; stroke-linejoin: round; }
+.cs-trace.clk { stroke: var(--amber); }
+.cs-trace.q { stroke: var(--one); filter: drop-shadow(0 0 3px var(--one-glow)); }
+.cs-edge { fill: var(--amber); font: 700 16px var(--font-mono); }
+.cs-gs.ok { fill: color-mix(in srgb, var(--one) 24%, transparent); }
+.cs-gs.no { fill: color-mix(in srgb, var(--danger) 30%, transparent); }
+.cs-guess { display: flex; box-sizing: content-box; }
+.cs-gbtn { height: 36px; border: 1px solid var(--border); background: var(--surface-hi); color: var(--muted); font: 700 1rem var(--font-mono); cursor: pointer; padding: 0; }
+.cs-gbtn.set { color: var(--text); }
+.cs-gbtn:hover, .cs-gbtn:focus-visible { border-color: var(--amber); outline: none; }
+.cs-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cs-read { font-size: .9rem; color: var(--text); overflow-x: auto; white-space: pre; }
+.cs-hint { margin: 0; color: var(--muted); font-size: .9rem; }

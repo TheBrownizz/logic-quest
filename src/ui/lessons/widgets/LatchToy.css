@@ -1,0 +1,25 @@
+/* LatchToy: theme tokens only. */
+.lt { display: grid; gap: 10px; justify-items: center; }
+.lt-svg { width: 100%; max-width: 560px; height: auto; direction: ltr; overflow: visible; }
+.lt-var { fill: var(--amber); font: 700 16px var(--font-mono); }
+.lt-wire { stroke: var(--zero); stroke-width: 3; fill: none; stroke-linecap: round; stroke-linejoin: round; transition: stroke .2s; }
+.lt-wire.on { stroke: var(--one); filter: drop-shadow(0 0 3px var(--one-glow)); }
+.lt-gate { fill: var(--surface-hi); stroke: var(--zero); stroke-width: 2.5; }
+.lt-gate.core { stroke: var(--text); }
+.lt-gate.bad { stroke: var(--danger); }
+.lt-gl { fill: var(--text); font: 700 14px var(--font-mono); }
+.lt-bulb { fill: var(--bg); stroke: var(--zero); stroke-width: 3; transition: fill .2s; }
+.lt-lv { fill: var(--muted); font: 700 18px var(--font-mono); }
+.lt-lamp.on .lt-bulb { fill: var(--one); stroke: var(--one); filter: drop-shadow(0 0 8px var(--one-glow)); }
+.lt-lamp.on .lt-lv { fill: var(--on-one); }
+.lt-sw { cursor: pointer; outline: none; }
+.lt-pill { fill: var(--bg); stroke: var(--zero); stroke-width: 2.5; }
+.lt-sw.on .lt-pill { stroke: var(--one); fill: color-mix(in srgb, var(--one) 16%, var(--bg)); }
+.lt-knob { fill: var(--zero); transition: cx .15s; }
+.lt-sw.on .lt-knob { fill: var(--one); }
+.lt-sv { fill: var(--muted); font: 700 13px var(--font-mono); pointer-events: none; }
+.lt-sw:hover .lt-pill, .lt-sw:focus-visible .lt-pill { stroke: var(--amber); }
+.lt-status { margin: 0; font: 700 1.05rem var(--font-mono); color: var(--text); direction: rtl; text-align: center; }
+.lt-status.warn { color: var(--amber); }
+.lt-note { margin: 0; max-width: 46ch; color: var(--muted); font-size: .9rem; text-align: center; }
+@media (prefers-reduced-motion: reduce) { .lt * { transition: none !important; animation: none !important; } }
