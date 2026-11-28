@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { RETURN_HASH_KEY, SIGNED_OUT_KEY, deleteAccount, sessionKeys, hasStoredSession, signInWithGoogle, signOut, takeRedirectCode, withTimeout } from '../../src/cloud/auth'
+import { RETURN_HASH_KEY, takeRedirect, SIGNED_OUT_KEY, deleteAccount, sessionKeys, hasStoredSession, signInWithGoogle, signOut, takeRedirectCode, withTimeout } from '../../src/cloud/auth'
 import type { SupabaseLike } from '../../src/cloud/types'
 
 function mem(init: Record<string, string> = {}) {
@@ -26,6 +26,12 @@ describe('takeRedirectCode (Review Focus 4)', () => {
     const replace = vi.fn()
     expect(takeRedirectCode(loc('?error=access_denied&error_description=x', ''), { replaceState: replace }, mem())).toBeNull()
     expect(replace).toHaveBeenCalledWith(null, '', '/logic-quest/')
+  })
+  it('reports whether Google sent an error, so the app can say the sign-in failed', () => {
+    const r = () => ({ replaceState: vi.fn() })
+    expect(takeRedirect(loc('?error=access_denied', ''), r(), mem())).toEqual({ code: null, failed: true })
+    expect(takeRedirect(loc('?code=abc', ''), r(), mem())).toEqual({ code: 'abc', failed: false })
+    expect(takeRedirect(loc('', ''), r(), mem())).toBeNull()
   })
   it('an ordinary page load touches nothing', () => {
     const replace = vi.fn()

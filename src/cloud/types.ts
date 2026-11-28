@@ -1,5 +1,5 @@
 /** The minimal slice of the Supabase client the game uses. The real client and the test fake both fit it. */
-export interface DbError { message: string }
+export interface DbError { message: string; code?: string; status?: number }
 export interface SaveRow { data: unknown; rev: number }
 export interface Res<T> { data: T; error: DbError | null }
 

@@ -22,14 +22,6 @@ export function isCloudConfigured(): boolean {
 }
 
 /**
- * The client if it is already available (the injected fake, or the real client once `loadSupabase` has
- * resolved); otherwise null. Never starts a download.
- */
-export function getSupabase(): SupabaseLike | null {
-  return injectedFake() ?? real ?? null
-}
-
-/**
  * The Supabase client, or null when the app isn't configured (the game is then guest-only). The library is
  * imported dynamically, only here and only when configured, so guests never download it. The URL and anon
  * key come only from the build environment; no service key is ever used.

@@ -25,29 +25,42 @@ export async function signInWithGoogle(
 const OAUTH_PARAMS = ['code', 'error', 'error_code', 'error_description']
 
 /**
- * On the return from Google (`?code=...`): removes the OAuth query from the address, restores the hash the
- * player had before leaving, and returns the code (null when the page isn't an OAuth return, and then
- * nothing is touched). Synchronous, so it can run before the router reads the hash.
+ * On the return from Google (`?code=...` or `?error=...`): removes the OAuth query from the address, restores
+ * the hash the player had before leaving, and reports what came back. `null` when the page isn't an OAuth
+ * return (nothing is touched). Synchronous, so it can run before the router reads the hash.
  */
-export function takeRedirectCode(
+export function takeRedirect(
   loc: LocLike = window.location, history: HistLike = window.history, storage: StoreLike = sessionStorage,
-): string | null {
+): { code: string | null; failed: boolean } | null {
   const params = new URLSearchParams(loc.search)
   if (!OAUTH_PARAMS.some(k => params.has(k))) return null
   const code = params.get('code')
+  const failed = params.has('error') || params.has('error_code') || params.has('error_description')
   for (const k of OAUTH_PARAMS) params.delete(k)
   const query = params.toString()
   const saved = tryDo(() => storage.getItem(RETURN_HASH_KEY))
   tryDo(() => storage.removeItem(RETURN_HASH_KEY))
   const hash = saved ?? loc.hash
   history.replaceState(null, '', loc.pathname + (query ? `?${query}` : '') + hash)
-  return code
+  return { code, failed }
+}
+
+/** The code of an OAuth return, or null (see takeRedirect). */
+export function takeRedirectCode(loc?: LocLike, history?: HistLike, storage?: StoreLike): string | null {
+  return takeRedirect(loc, history, storage)?.code ?? null
 }
 
 let pendingCode: string | null = null
+let pendingFailed = false
 /** Call once, before the first render. */
-export function captureRedirect(): void { pendingCode = takeRedirectCode() }
+export function captureRedirect(): void {
+  const r = takeRedirect()
+  pendingCode = r?.code ?? null
+  pendingFailed = r?.failed ?? false
+}
 export function consumePendingCode(): string | null { const c = pendingCode; pendingCode = null; return c }
+/** True once if Google (or Supabase) sent the player back with an error. */
+export function consumePendingFailure(): boolean { const f = pendingFailed; pendingFailed = false; return f }
 export const hasPendingCode = (): boolean => pendingCode !== null
 
 /**

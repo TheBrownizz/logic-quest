@@ -45,7 +45,7 @@ test('the nudge shows once after 3 solved rooms and stays dismissed', async ({ p
   await page.goto('/#/')
   const nudge = page.getByTestId('guest-nudge')
   await expect(nudge).toContainText('התחבר כדי לשמור את ההתקדמות בכל מכשיר')
-  await nudge.getByRole('button', { name: 'סגירת ההודעה' }).click()
+  await nudge.getByRole('button', { name: 'סגירה' }).click()
   await expect(nudge).toHaveCount(0)
   await page.reload()
   await expect(page.getByRole('button', { name: 'התחברות עם Google' }).first()).toBeVisible()
@@ -192,6 +192,13 @@ test('signing out in one tab signs the other tab out too', async ({ context, pag
   await expect(other.getByLabel(/^החשבון של/)).toHaveCount(0)
 })
 
+test('M-a: a Google error return shows the sign-in-failed message and cleans the address', async ({ page }) => {
+  await page.goto('/?error=access_denied&error_description=nope#/collection')
+  await expect(page.getByRole('alert').filter({ hasText: 'ההתחברות נכשלה' })).toBeVisible()
+  expect(new URL(page.url()).search).toBe('')
+  expect(page.url()).toMatch(/#\/collection$/)
+})
+
 test('a session survives a reload', async ({ page }) => {
   await page.goto('/#/')
   await signIn(page)
@@ -227,7 +234,7 @@ test('delete account: needs the word, removes the row and this user\'s save, kee
   const confirm = dlg.getByRole('button', { name: 'מחיקה לצמיתות' })
   await expect(confirm).toBeDisabled()
   if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/task-3-delete-dialog.png` })
-  await dlg.getByLabel('אישור מחיקה').fill('מחק')
+  await dlg.getByRole('textbox', { name: /מחק/ }).fill('מחק')
   await expect(confirm).toBeEnabled()
   await confirm.click()
   await expect(page.getByRole('button', { name: 'התחברות עם Google' }).first()).toBeVisible()

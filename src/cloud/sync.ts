@@ -1,12 +1,14 @@
 import { mergeSaves } from '../game/merge'
 import { parseSave, type ProgressStore, type SaveData } from '../game/progress'
-import type { SupabaseLike } from './types'
+import type { DbError, SupabaseLike } from './types'
 
 export type SyncStatus = 'synced' | 'saving' | 'offline'
 
 export const PUSH_DEBOUNCE_MS = 2000
 export const BACKOFF_MS = [5000, 15000, 60000]
 const MAX_CAS_RETRIES = 3
+/** The account behind this session is gone or the session is no longer valid: retrying can never succeed. */
+const isAccountGone = (e: DbError): boolean => e.code === '23503' || e.code === 'PGRST301' || e.status === 401
 /** The server refuses a save of 1,000,000 bytes or more (see supabase/schema.sql); stay clearly below it. */
 export const MAX_SAVE_BYTES = 900_000
 const tooBig = (d: SaveData): boolean => new TextEncoder().encode(JSON.stringify(d)).length > MAX_SAVE_BYTES
@@ -55,6 +57,7 @@ export class SyncEngine {
   /** Offline because the save is too big, with no retry timer: the next change schedules a push again. */
   private tooBigNow = false
   private readyCbs = new Set<() => void>()
+  private goneCbs = new Set<() => void>()
   private forced: SaveData | null = null
 
   constructor(
@@ -127,14 +130,30 @@ export class SyncEngine {
     return false
   }
 
-  /** True once the server's save has been read and merged at least once (a first successful pull). */
-  get ready(): boolean { return this.pulledOnce }
-
   /** Calls `cb` once the first pull has succeeded (at once if it already has). Returns an unsubscribe. */
   onReady(cb: () => void): () => void {
     if (this.pulledOnce) { cb(); return () => {} }
     this.readyCbs.add(cb)
     return () => { this.readyCbs.delete(cb) }
+  }
+
+  /**
+   * Calls `cb` (once) when the server says the account no longer exists (foreign-key failure) or the session is
+   * invalid (401). The engine stops itself; the owner should sign out locally. Returns an unsubscribe.
+   */
+  onAccountGone(cb: () => void): () => void {
+    this.goneCbs.add(cb)
+    return () => { this.goneCbs.delete(cb) }
+  }
+
+  /** A server error: the account being gone ends the engine; anything else is the usual offline-and-retry. */
+  private dbFail(e: DbError | null): void {
+    if (e && isAccountGone(e) && !this.stopped) {
+      this.stop()
+      for (const cb of [...this.goneCbs]) cb()
+      return
+    }
+    this.fail()
   }
 
   onStatus(cb: (s: SyncStatus) => void): () => void {
@@ -208,14 +227,14 @@ export class SyncEngine {
     for (let created = false; ; created = true) {
       const { data: row, error } = await this.client.from('saves').select('data, rev').eq('user_id', this.userId).maybeSingle()
       if (this.stopped || epoch !== this.epoch) return false
-      if (error) { this.fail(); return false }
+      if (error) { this.dbFail(error); return false }
       if (!row) {
         if (created) { this.fail(); return false }
         const first = this.localSave()
         if (tooBig(first)) { this.blockTooBig(); return false }
         const r = await this.client.from('saves').upsert({ user_id: this.userId, data: first, rev: 0 }, { onConflict: 'user_id', ignoreDuplicates: true })
         if (this.stopped || epoch !== this.epoch) return false
-        if (r.error) { this.fail(); return false }
+        if (r.error) { this.dbFail(r.error); return false }
         continue
       }
       if (this.forced) return false // a reset is pending: never merge old server progress into the game
@@ -240,11 +259,11 @@ export class SyncEngine {
       if (!d) return
       const { data: row, error } = await this.client.from('saves').select('data, rev').eq('user_id', this.userId).maybeSingle()
       if (this.stopped) return
-      if (error) { this.fail(); return }
+      if (error) { this.dbFail(error); return }
       if (!row) {
         const r = await this.client.from('saves').upsert({ user_id: this.userId, data: d, rev: 0 }, { onConflict: 'user_id', ignoreDuplicates: true })
         if (this.stopped) return
-        if (r.error) { this.fail(); return }
+        if (r.error) { this.dbFail(r.error); return }
         continue
       }
       // The reset must outrank whatever generation the server has now, or other devices would ignore it.
@@ -253,7 +272,7 @@ export class SyncEngine {
       if (tooBig(out)) { this.blockTooBig(); return }
       const { data: rows, error: e2 } = await this.client.from('saves').update({ data: out, rev: row.rev + 1 }).eq('user_id', this.userId).eq('rev', row.rev).select('rev')
       if (this.stopped) return
-      if (e2) { this.fail(); return }
+      if (e2) { this.dbFail(e2); return }
       if (rows && rows.length > 0) {
         if (this.forced !== d) return // overwritten again meanwhile: the next run handles it
         this.forced = null
@@ -284,7 +303,7 @@ export class SyncEngine {
       this.dirty = false
       const { data: rows, error } = await this.client.from('saves').update({ data, rev: this.known + 1 }).eq('user_id', this.userId).eq('rev', this.known).select('rev')
       if (this.stopped || epoch !== this.epoch || this.forced) return // a reset took over: it re-reads the rev itself
-      if (error) { this.dirty = true; this.fail(); return }
+      if (error) { this.dirty = true; this.dbFail(error); return }
       if (rows && rows.length > 0) {
         this.known += 1
         if (this.dirty) { this.backoff = 0; this.schedulePush(); return }

@@ -43,7 +43,7 @@ export function AccountButton() {
       {open && (
         <div className="account-menu" id="account-menu">
           <p className="account-name">{user.name}</p>
-          <p className="muted account-email">{user.email}</p>
+          <p className="muted account-email"><bdi dir="ltr">{user.email}</bdi></p>
           {error && <p role="alert" className="err">{error}</p>}
           <button className="btn ghost" onClick={signOut} disabled={busy !== null}>{busy === 'saving' ? 'שומר…' : 'התנתקות'}</button>
           <button className="btn ghost danger" onClick={() => { setOpen(false); setConfirmDelete(true) }} disabled={busy !== null}>מחיקת חשבון</button>

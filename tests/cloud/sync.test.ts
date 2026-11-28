@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { SyncEngine } from '../../src/cloud/sync'
-import { getSupabase, isCloudConfigured, loadSupabase } from '../../src/cloud/client'
+import { isCloudConfigured, loadSupabase } from '../../src/cloud/client'
 import { FakeSupabase } from './fakeSupabase'
 import { emptySave, LocalProgressStore, type SaveData } from '../../src/game/progress'
 import { mergeSaves } from '../../src/game/merge'
@@ -37,7 +37,6 @@ describe('client', () => {
   it('is not configured, and loads nothing, without env vars and without a fake', async () => {
     vi.stubEnv('VITE_SUPABASE_URL', ''); vi.stubEnv('VITE_SUPABASE_ANON_KEY', '')
     expect(isCloudConfigured()).toBe(false)
-    expect(getSupabase()).toBeNull()
     expect(await loadSupabase()).toBeNull()
   })
   it('is configured when both env vars are set', () => {
@@ -53,14 +52,12 @@ describe('client', () => {
     const f = new FakeSupabase().client()
     ;(globalThis as Record<string, unknown>).__LQ_FAKE_SUPABASE__ = f
     expect(isCloudConfigured()).toBe(true)
-    expect(getSupabase()).toBe(f)
     expect(await loadSupabase()).toBe(f)
   })
   it('ignores the injected fake outside test mode and E2E mode', () => {
     vi.stubEnv('MODE', 'production'); vi.stubEnv('VITE_E2E_FAKE', ''); vi.stubEnv('VITE_SUPABASE_URL', ''); vi.stubEnv('VITE_SUPABASE_ANON_KEY', '')
     ;(globalThis as Record<string, unknown>).__LQ_FAKE_SUPABASE__ = new FakeSupabase().client()
     expect(isCloudConfigured()).toBe(false)
-    expect(getSupabase()).toBeNull()
   })
 })
 
@@ -552,10 +549,8 @@ describe('review hardening', () => {
     a.engine.onReady(() => ready++)
     fake.failures.push({ message: 'net' })
     a.engine.start(); await vi.advanceTimersByTimeAsync(100)
-    expect(a.engine.ready).toBe(false)
     expect(ready).toBe(0)
     await vi.advanceTimersByTimeAsync(5000) // backoff retry succeeds
-    expect(a.engine.ready).toBe(true)
     expect(ready).toBe(1)
     let late = 0
     a.engine.onReady(() => late++) // already ready: called at once
@@ -604,6 +599,34 @@ describe('review hardening', () => {
     await vi.advanceTimersByTimeAsync(3000)
     expect(a.engine.status).toBe('synced')
     expect((fake.rows.get(U)!.data as SaveData).knowledge).toEqual(['small'])
+    a.engine.stop()
+  })
+
+  it('M-k: a foreign-key failure (account deleted elsewhere) or a 401 stops the engine and reports it, with no retry loop', async () => {
+    for (const err of [{ message: 'fk', code: '23503' }, { message: 'jwt', status: 401 }]) {
+      const fake = new FakeSupabase()
+      const a = device(fake)
+      let gone = 0
+      a.engine.onAccountGone(() => gone++)
+      fake.failures.push(err)
+      a.engine.start(); await vi.advanceTimersByTimeAsync(300_000)
+      expect(gone).toBe(1)
+      expect(vi.getTimerCount()).toBe(0)
+      expect(a.engine.status).not.toBe('synced')
+    }
+  })
+
+  it('M-k: an ordinary error is still just offline with retries', async () => {
+    const fake = new FakeSupabase()
+    const a = device(fake)
+    let gone = 0
+    a.engine.onAccountGone(() => gone++)
+    fake.failures.push({ message: 'net' })
+    a.engine.start(); await vi.advanceTimersByTimeAsync(100)
+    expect(a.engine.status).toBe('offline')
+    await vi.advanceTimersByTimeAsync(6000)
+    expect(a.engine.status).toBe('synced')
+    expect(gone).toBe(0)
     a.engine.stop()
   })
 

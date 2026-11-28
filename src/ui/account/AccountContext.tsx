@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { consumePendingCode, deleteAccount as deleteAccountOnServer, exchangeCode, hasPendingCode, hasStoredSession, SIGNED_OUT_KEY, signInWithGoogle, signOut as signOutOfBrowser, userSaveKey, withTimeout } from '../../cloud/auth'
+import { consumePendingCode, consumePendingFailure, deleteAccount as deleteAccountOnServer, exchangeCode, hasPendingCode, hasStoredSession, SIGNED_OUT_KEY, signInWithGoogle, signOut as signOutOfBrowser, userSaveKey, withTimeout } from '../../cloud/auth'
 import { isCloudConfigured, loadSupabase } from '../../cloud/client'
 import { SyncEngine, type SyncStatus } from '../../cloud/sync'
 import type { SupabaseLike, SupabaseSession } from '../../cloud/types'
@@ -7,6 +7,7 @@ import { mergeSaves } from '../../game/merge'
 import { LocalProgressStore, hasProgress, type ProgressStore, type SaveData } from '../../game/progress'
 import { SaveProvider, guestStore, useSave, useSaveInternal } from '../save'
 import { AttachGuestDialog } from './AttachGuestDialog'
+import { SIGN_IN_FAILED, uiGet, uiSet } from './uiStorage'
 
 export interface AccountUser { id: string; email: string; name: string }
 export type Busy = 'signin' | 'saving' | 'deleting' | null
@@ -40,11 +41,6 @@ const toUser = (s: SupabaseSession | null): AccountUser | null => {
 }
 
 const attachKey = (uid: string) => `lq-ui:attach:${uid}`
-const ui = {
-  get(k: string): string | null { try { return localStorage.getItem(k) } catch { return null } },
-  set(k: string, v: string): void { try { localStorage.setItem(k, v) } catch { /* ignore */ } },
-}
-
 const BOOT_TIMEOUT_MS = 10000
 type Boot = { client: SupabaseLike | null; session: SupabaseSession | null; error: string | null }
 let bootPromise: Promise<Boot | null> | undefined
@@ -55,6 +51,8 @@ let bootPromise: Promise<Boot | null> | undefined
 function boot(): Promise<Boot | null> {
   bootPromise ??= withTimeout((async (): Promise<Boot | null> => {
     const code = consumePendingCode()
+    const failed = consumePendingFailure()
+    if (!code && failed) return { client: null, session: null, error: 'oauth' } // Google sent the player back with an error
     if (!code && !hasStoredSession()) return null
     const client = await loadSupabase()
     if (!client) return null
@@ -66,8 +64,8 @@ function boot(): Promise<Boot | null> {
 }
 
 /** Internal: lets the sync engine's owner (inside SaveProvider) report its engine and status upwards. */
-function CloudSync({ client, user, onEngine, onStatus, onReady }: {
-  client: SupabaseLike; user: AccountUser; onEngine: (e: SyncEngine | null) => void; onStatus: (s: SyncStatus) => void; onReady: (r: boolean) => void
+function CloudSync({ client, user, onEngine, onStatus, onReady, onGone }: {
+  client: SupabaseLike; user: AccountUser; onEngine: (e: SyncEngine | null) => void; onStatus: (s: SyncStatus) => void; onReady: (r: boolean) => void; onGone: () => void
 }) {
   const { store, applyRemote, subscribe, registerEngine } = useSaveInternal()
   useEffect(() => {
@@ -77,9 +75,10 @@ function CloudSync({ client, user, onEngine, onStatus, onReady }: {
     const offChange = subscribe(d => engine.notifyChanged(d))
     const offStatus = engine.onStatus(onStatus)
     const offReady = engine.onReady(() => onReady(true))
+    const offGone = engine.onAccountGone(onGone)
     engine.start()
-    return () => { offChange(); offStatus(); offReady(); engine.stop(); registerEngine(null); onEngine(null); onReady(false) }
-  }, [client, user.id, store, applyRemote, subscribe, registerEngine, onEngine, onStatus, onReady])
+    return () => { offChange(); offStatus(); offReady(); offGone(); engine.stop(); registerEngine(null); onEngine(null); onReady(false) }
+  }, [client, user.id, store, applyRemote, subscribe, registerEngine, onEngine, onStatus, onReady, onGone])
   return null
 }
 
@@ -93,10 +92,10 @@ function AttachGate({ user, guest, getEngine }: { user: AccountUser; guest: Prog
   const [offer, setOffer] = useState<SaveData | null>(null)
   useEffect(() => {
     const g = guest.load()
-    setOffer(hasProgress(g) && ui.get(attachKey(user.id)) !== String(g.savedAt ?? 0) ? g : null)
+    setOffer(hasProgress(g) && uiGet(attachKey(user.id)) !== String(g.savedAt ?? 0) ? g : null)
   }, [guest, user.id])
   if (!offer) return null
-  const remember = () => ui.set(attachKey(user.id), String(offer.savedAt ?? 0))
+  const remember = () => uiSet(attachKey(user.id), String(offer.savedAt ?? 0))
   const attach = () => {
     // The guest save has its own reset generation; join it to the account's so the merge is not a wholesale pick.
     update(d => mergeSaves(d, { ...offer, resetGen: d.resetGen ?? 0 }))
@@ -129,7 +128,7 @@ export function AccountProvider({ store: guest = guestStore, children }: { store
     void boot().then(r => {
       if (!live) return
       if (r) {
-        if (r.error) setError('ההתחברות נכשלה, אפשר לנסות שוב')
+        if (r.error) setError(SIGN_IN_FAILED)
         if (r.client) {
           setClient(r.client)
           setUser(toUser(r.session))
@@ -163,7 +162,7 @@ export function AccountProvider({ store: guest = guestStore, children }: { store
       const r = await signInWithGoogle(c)
       if (r.error) throw new Error(r.error)
     } catch {
-      setError('ההתחברות נכשלה, אפשר לנסות שוב'); setBusy(null)
+      setError(SIGN_IN_FAILED); setBusy(null)
     }
   }, [])
 
@@ -180,6 +179,15 @@ export function AccountProvider({ store: guest = guestStore, children }: { store
       setError('ההתנתקות נכשלה, אפשר לנסות שוב')
       setSyncRun(n => n + 1) // the engine was stopped: start a new one
     } finally { setBusy(null) }
+  }, [client])
+
+  // The server says the account is gone (deleted on another device) or the session is invalid: go back to guest.
+  const onGone = useCallback(() => {
+    if (!client) return
+    void signOutOfBrowser(client).then(() => {
+      setUser(null)
+      setNotice('החשבון כבר לא זמין (נמחק, או שההתחברות פגה). חזרנו למצב אורח; ההתקדמות נשארה במכשיר הזה.')
+    })
   }, [client])
 
   const deleteAccount = useCallback(async () => {
@@ -204,7 +212,7 @@ export function AccountProvider({ store: guest = guestStore, children }: { store
   return (
     <AccountContext.Provider value={api}>
       <SaveProvider key={user?.id ?? 'guest'} store={store}>
-        {user && client && <CloudSync key={syncRun} client={client} user={user} onEngine={onEngine} onStatus={setStatus} onReady={setCloudReady} />}
+        {user && client && <CloudSync key={syncRun} client={client} user={user} onEngine={onEngine} onStatus={setStatus} onReady={setCloudReady} onGone={onGone} />}
         {user && cloudReady && <AttachGate user={user} guest={guest} getEngine={getEngine} />}
         {children}
       </SaveProvider>

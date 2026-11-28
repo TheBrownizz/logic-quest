@@ -9,8 +9,9 @@ const LABEL: Record<SyncStatus, { icon: string; text: string }> = {
 export function SyncBadge({ status }: { status: SyncStatus }) {
   const l = LABEL[status]
   return (
-    <span className={`sync-badge ${status}`} role="status" aria-label={l.text} title={l.text} data-testid="sync-badge" data-status={status}>
+    <span className={`sync-badge ${status}`} role="status" title={l.text} data-testid="sync-badge" data-status={status}>
       <span aria-hidden="true">{l.icon}</span>
+      <span className="sr-only">{l.text}</span>
     </span>
   )
 }

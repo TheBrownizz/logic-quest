@@ -21,7 +21,7 @@ export function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
         <p>הפעולה מוחקת את החשבון ואת ההתקדמות ששמורה בענן. ההתקדמות של האורח במכשיר הזה לא נפגעת. אי אפשר לבטל.</p>
         <label className="field">
           <span>להמשך, יש להקליד: <strong>{DELETE_WORD}</strong></span>
-          <input className="input" value={typed} onChange={e => setTyped(e.target.value)} autoComplete="off" aria-label="אישור מחיקה" />
+          <input className="input" value={typed} onChange={e => setTyped(e.target.value)} autoComplete="off" />
         </label>
         {error && <p role="alert" className="err">{error}</p>}
         <div className="row">
