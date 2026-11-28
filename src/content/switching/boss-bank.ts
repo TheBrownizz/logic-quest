@@ -1,14 +1,15 @@
 import type { ExamQuestion } from '../types'
-import type { Circuit } from '../../logic/circuit'
+import type { Circuit, Node, Wire } from '../../logic/circuit'
 import { arrivalTimes } from '../../logic/circuit'
 import type { Out } from '../../logic/boolean'
 import type { Netlist } from '../../ui/schematic/netlist'
-import { complementR, complementR1, decodeIEEE754, digitsValue, findBases, fromBase, isValidIn, toBase } from '../../logic/numbers'
+import { complementR, complementR1, decodeIEEE754, digitsValue, findBases, fromBase, toBase } from '../../logic/numbers'
 import { fromGray, toGray } from '../../logic/codes'
 import { muxTree, romBits } from '../../logic/sizing'
 import { referenceChips } from '../chips'
 import { cardsFor, ltr, node as n, wire as w } from './helpers'
-import { adderSubtractor, stage5 } from './stage5'
+import { stage5 } from './stage5'
+import { minimizeSOP, formatSOP } from '../../logic/qm'
 import { syl } from './syllabus'
 
 const BOSS = 'sw-boss'
@@ -136,12 +137,29 @@ const sampleBank: ExamQuestion[] = [
 
 /* ---------- Task 6: twelve more questions, three per topic (ids q5..q16) ---------- */
 
-const bases = (lhs: (r: number) => number, rhs: (r: number) => number, digits: string[]) =>
-  findBases(lhs, rhs, 2, 36).filter(r => digits.every(d => isValidIn(d, r)))
 const signed = (v: number) => ltr(`${v < 0 ? '−' : ''}${Math.abs(v)}`)
 const FA_CHIPS = referenceChips({ id: 'chips', title: '', icon: '', stages: [stage5] })
-const TPD_C = (bits: number) => arrivalTimes(adderSubtractor(bits), FA_CHIPS).C
-const TPD_V4 = arrivalTimes(adderSubtractor(4), FA_CHIPS).V
+/** Adder/subtractor like stage 5's, with this bank's own delays: XOR 30 ns, FA 80 ns, M ideal. */
+const XOR_NS = 30, FA_NS = 80
+function addSub(bits: number): Circuit {
+  const nodes: Node[] = [n('M', 'IN', 'M')]
+  const wires: Wire[] = []
+  for (let i = 0; i < bits; i++) {
+    nodes.push(n(`A${i}`, 'IN', `A${i}`), n(`B${i}`, 'IN', `B${i}`), n(`x${i}`, 'XOR', undefined, XOR_NS), n(`f${i}`, { chip: 'FA' }, undefined, FA_NS), n(`S${i}`, 'OUT', `S${i}`))
+    wires.push(
+      w(`B${i}`, `x${i}`, 0), w('M', `x${i}`, 1),
+      w(`A${i}`, `f${i}`, 0), w(`x${i}`, `f${i}`, 1), w(i === 0 ? 'M' : `f${i - 1}`, `f${i}`, 2, 0),
+      w(`f${i}`, `S${i}`, 0, 1),
+    )
+  }
+  const last = `f${bits - 1}`
+  nodes.push(n('C', 'OUT', 'C'), n('xv', 'XOR', undefined, XOR_NS), n('V', 'OUT', 'V'))
+  wires.push(w(last, 'C', 0, 0), w(`f${bits - 2}`, 'xv', 0, 0), w(last, 'xv', 1, 0), w('xv', 'V'))
+  return { nodes, wires }
+}
+const TPD_C = (bits: number) => arrivalTimes(addSub(bits), FA_CHIPS).C
+const TPD_V6 = arrivalTimes(addSub(6), FA_CHIPS).V
+export const addSubForTest = addSub
 
 /** Truth-table rows of fns over inputs (first input is the MSB of the row index). */
 const rowsOf = (nIn: number, fns: Array<(v: number[]) => number>): Out[][] =>
@@ -164,6 +182,7 @@ const W6 = '1' + '10000011' + '0101' + '0'.repeat(19)
 const W6_SHOWN = `${W6[0]} ${W6.slice(1, 9)} ${W6.slice(9).replace(/(.{4})/g, '$1 ').trim()}`
 const expRange = (e: number) => ltr(`[${2 ** (e - 127)}, ${2 ** (e - 126)})`)
 
+const SUB8 = toBase(fromBase('5314', 8) - fromBase('2756', 8), 8).padStart(4, '0')
 const TWOS = '11010110'
 const GRAY_NEXT = toGray(toBase(fromBase(fromGray('1101'), 2) + 1, 2).padStart(4, '0'))
 
@@ -197,9 +216,9 @@ const addrText = (l: number[]) => l.join(', ')
 /** SR latch with enable from four NAND gates (q14 ג). */
 export const srNandFigure: Netlist = {
   parts: [
-    { id: 'S', kind: 'in', label: 'S', at: [0, 0] },
+    { id: 'A', kind: 'in', label: 'A', at: [0, 0] },
     { id: 'E', kind: 'in', label: 'E', at: [0, 1] },
-    { id: 'R', kind: 'in', label: 'R', at: [0, 2] },
+    { id: 'B', kind: 'in', label: 'B', at: [0, 2] },
     { id: 'g1', kind: 'NAND', at: [1, 0.5] },
     { id: 'g2', kind: 'NAND', at: [1, 1.5] },
     { id: 'L', kind: 'latch', gate: 'NAND', at: [2.4, 1] },
@@ -207,7 +226,7 @@ export const srNandFigure: Netlist = {
     { id: 'Qn', kind: 'out', label: "Q'", at: [3.4, 5 / 3] },
   ],
   wires: [
-    { from: 'S', to: 'g1.0' }, { from: 'E', to: 'g1.1', viaX: 0.45 }, { from: 'E', to: 'g2.0', viaX: 0.45 }, { from: 'R', to: 'g2.1' },
+    { from: 'A', to: 'g1.0' }, { from: 'E', to: 'g1.1', viaX: 0.45 }, { from: 'E', to: 'g2.0', viaX: 0.45 }, { from: 'B', to: 'g2.1' },
     { from: 'g1', to: 'L.a' }, { from: 'g2', to: 'L.b' }, { from: 'L.Q', to: 'Q' }, { from: 'L.Qn', to: 'Qn' },
   ],
   frame: { from: [0.75, -0.3], to: [3.95, 2.3] },
@@ -218,8 +237,8 @@ export const masterSlaveFigure: Netlist = {
   parts: [
     { id: 'D', kind: 'in', label: 'D', at: [0, 0] },
     { id: 'C', kind: 'in', label: 'C', at: [0, 1.6] },
-    { id: 'M', kind: 'ff', ff: 'D', clock: 'low', at: [1.4, 0.4], name: 'Master' },
-    { id: 'Sl', kind: 'ff', ff: 'D', clock: 'high', at: [3.2, 0.4], name: 'Slave' },
+    { id: 'M', kind: 'ff', ff: 'D', clock: 'low', at: [1.4, 0.4] },
+    { id: 'Sl', kind: 'ff', ff: 'D', clock: 'high', at: [3.2, 0.4] },
     { id: 'Q', kind: 'out', label: 'Q', at: [4.8, 0.1] },
     { id: 'Qn', kind: 'out', label: "Q'", at: [4.8, 0.9] },
   ],
@@ -262,12 +281,12 @@ const newQuestions: ExamQuestion[] = [
   // ---------------- topic 1 ----------------
   mk({
     id: Q('q5'), topic: 1,
-    prompt: 'מהנדסת המציאה את הקוד TG. הקוד אינו סטנדרטי: יש לפעול אך ורק לפי ההגדרה. המירו כל מילה בינארית לקוד TG.',
+    prompt: 'מהנדסת המציאה קוד בשם TG, שלא מופיע באף ספר. עבדו לפי הנוסחאות שבהגדרה בלבד. כל מספר עשרוני מומר תחילה לבינארי בן 5 ביטים, ואחר כך לקוד TG.',
     a: {
       type: 'code',
       definition: `קוד TG (מומצא, לא סטנדרטי): לכל מילה b4b3b2b1b0 (b4 הוא ה-MSB) מילת הקוד היא d4d3d2d1d0:\n${ltr('d4 = b4')}\n${ltr('d3 = b3 ⊕ b4')}\n${ltr("d_i = (b_i ⊕ b_(i+1))·b_(i+2) + b_i·b_(i+2)'")}   לכל ${ltr('0 ≤ i ≤ 2')}`,
-      encode: encodeTG,
-      inputs: ['10110', '01101', '11010', '00111'],
+      encode: dec => encodeTG(toBase(Number(dec), 2).padStart(5, '0')),
+      inputs: ['22', '13', '26', '7'],
     },
     b: claim('sw-boss-q5-b', {
       text: 'בתקן IEEE-754 בדיוק יחיד שדה המנטיסה בן 23 ביטים, ולכן למספר נורמלי יש 23 ספרות בינאריות משמעותיות.',
@@ -322,10 +341,10 @@ const newQuestions: ExamQuestion[] = [
   }),
   mk({
     id: Q('q7'), topic: 1,
-    prompt: `כל המספרים במשוואה כתובים באותו בסיס לא ידוע r: ${ltr('(13)_r · (14)_r = (204)_r')}. מצאו את r.`,
+    prompt: `מחשבים ${ltr('(5314)₈ − (2756)₈')} בשיטת המשלים ל-8: מחברים למינואנד את המשלים ל-8 של המחסר, ומתעלמים מהנשא היוצא. כתבו את התוצאה בבסיס 8.`,
     a: {
-      type: 'number', prompt: 'מהו הבסיס r?', answer: '8', check: 'numeric',
-      compute: () => bases(r => digitsValue('13', r) * digitsValue('14', r), r => digitsValue('204', r), ['13', '14', '204']).join(','),
+      type: 'number', prompt: 'מהי התוצאה בבסיס 8 (4 ספרות)?', answer: SUB8, check: 'exact',
+      compute: () => toBase((fromBase('5314', 8) + fromBase(complementR('2756', 8), 8)) % 8 ** 4, 8).padStart(4, '0'),
     },
     b: claim('sw-boss-q7-b', {
       text: 'ביט זוגיות זוגית שנוסף למילה מאפשר למקלט לתקן שגיאה של ביט יחיד שהתהפך בשידור.',
@@ -347,7 +366,7 @@ const newQuestions: ExamQuestion[] = [
       knowledge: `ממירים לבינארי: 1101 הוא ${fromGray('1101')} (ערך ${fromBase(fromGray('1101'), 2)}). העוקב הוא ערך ${fromBase(fromGray('1101'), 2) + 1}, וקוד גריי שלו ${GRAY_NEXT}. בגריי כל מעבר משנה ביט אחד.`,
       source: syl(2),
     }),
-    review: { room: 'sw-1-r5', lesson: 'sw-1-l1' },
+    review: { room: 'sw-1-r8', lesson: 'sw-1-l3' },
   }),
   // ---------------- topic 2 ----------------
   mk({
@@ -378,10 +397,10 @@ const newQuestions: ExamQuestion[] = [
   }),
   mk({
     id: Q('q9'), topic: 2,
-    prompt: `מחבר/מחסר של 4 ביטים: שער ${ltr('XOR (75 ns)')} הופך את ${ltr('B_i')} כש-${ltr('M = 1')}, ו-M נכנס גם כנשא הראשון. כל FA הוא 100 ns מכל כניסה לכל יציאה, ו-M היא כניסה אידיאלית ללא השהיה. ${ltr('V = C₄ ⊕ C₃')} מזהה גלישה. חשבו את ה-TPD ביציאה V.`,
-    a: { type: 'delay', circuit: adderSubtractor(4), askAt: 'V', answer: TPD_V4 },
+    prompt: `מחבר/מחסר של 6 ביטים: לפני כל FA יש שער ${ltr('XOR (30 ns)')} שהופך את ${ltr('B_i')} כש-${ltr('M = 1')}, ו-M נכנס גם כנשא של ה-FA הראשון. כל FA הוא 80 ns מכל כניסה לכל יציאה, ו-M היא כניסה אידיאלית ללא השהיה. שער XOR נוסף מחשב ${ltr('V = C₆ ⊕ C₅')} (גלישה). חשבו את ה-TPD ביציאה V.`,
+    a: { type: 'delay', circuit: addSub(6), askAt: 'V', answer: TPD_V6 },
     b: claim('sw-boss-q9-b', {
-      text: 'במחבר/מחסר ripple-carry מהסוג שבסעיף א׳, מעבר מ-4 ביטים ל-8 ביטים מכפיל בדיוק פי 2 את ה-TPD של הנשא היוצא C.',
+      text: 'במחבר/מחסר ripple-carry מהסוג שבסעיף א׳, הכפלת מספר הביטים מ-4 ל-8 מכפילה בדיוק פי 2 את ה-TPD של הנשא היוצא C.',
       isTrue: false,
       reasons: [
         'ה-XOR שלפני ה-FA הראשון מוסיף השהיה קבועה אחת, ורק השהיות ה-FA גדלות פי 2',
@@ -390,7 +409,7 @@ const newQuestions: ExamQuestion[] = [
       ],
       correctReason: 0,
       examReason: 'יש השהיית XOR קבועה בתחילה; רק חלק ה-FA גדל פי 2',
-      knowledge: `${ltr(`${TPD_C(4)} ns`)} עבור 4 ביטים ו-${ltr(`${TPD_C(8)} ns`)} עבור 8: ${ltr('75 + n·100')}. הקבוע ${ltr('75')} אינו מוכפל.`,
+      knowledge: `${ltr(`${TPD_C(4)} ns`)} עבור 4 ביטים ו-${ltr(`${TPD_C(8)} ns`)} עבור 8: ${ltr(`${XOR_NS} + n·${FA_NS}`)}. הקבוע ${ltr(String(XOR_NS))} אינו מוכפל.`,
       source: syl(4),
     }),
     c: mcq('sw-boss-q9-c', {
@@ -454,32 +473,36 @@ const newQuestions: ExamQuestion[] = [
       source: syl(11),
     }),
     c: mcq('sw-boss-q11-c', {
-      text: 'רוצים לממש פונקציה עם 10 כניסות ו-2 יציאות, שרק ב-12 מהצירופים שלה לפחות אחת משתי היציאות שווה 1. איזה רכיב זיכרון מתאים יותר, ומדוע?',
+      text: `רכיב צירופי עם 8 כניסות ו-3 יציאות ממומש פעם ב-ROM שלם ופעם ב-PLA, שבו 9 איברי מכפלה מספיקים לכל שלוש היציאות יחד. איזו קביעה נכונה לגבי גודל שני המימושים?`,
       options: [
-        `PLA, כי די לממש 12 איברי מכפלה, ו-ROM היה מחזיק ${2 ** 10} מילים`, 'ROM, כי הוא דורש פחות קווי כתובת מ-PLA', 'ROM, כי הוא מהיר יותר משום שאין בו שערים',
-        'PLA, כי הוא יכול לממש רק פונקציות עם יציאה אחת', `ROM, כי PLA דורש שורה לכל אחד מ-${2 ** 10} הצירופים`, 'PLA, כי מספר היציאות קטן ממספר הכניסות',
+        `ב-ROM שמורים ${romBits(8, 3)} ביטים, ואילו ה-PLA מממש רק 9 איברי מכפלה במקום ${2 ** 8} כתובות`, `ב-ROM שמורים ${8 * 3} ביטים, כי מכפילים את מספר הכניסות במספר היציאות`,
+        `שני המימושים דורשים ${2 ** 8} שורות, כי מספר השורות נקבע לפי מספר הכניסות`, `ב-PLA חייבים ${2 ** 8} איברי מכפלה, כמספר הכתובות ב-ROM`,
+        `ב-ROM שמורים ${romBits(8, 3)} ביטים, וה-PLA גדול ממנו כי הוא מכיל גם מערך OR`, `ב-ROM שמורים ${2 ** 8} ביטים, כי כל כתובת שומרת ביט יחיד`,
       ],
       correct: 0,
-      knowledge: 'ב-ROM כל כתובת תופסת מילה, גם כשהיא אפסית. ב-PLA מממשים רק את איברי המכפלה השימושיים, ולכן כשיש מעט צירופים פעילים הוא חסכוני בהרבה.',
+      knowledge: `ב-ROM שלם יש ${ltr('2⁸')} כתובות של 3 ביטים: ${romBits(8, 3)} ביטים, בלי קשר לפונקציה. ב-PLA מספר שורות ה-AND הוא מספר איברי המכפלה שבשימוש, כאן 9.`,
       source: syl(11),
     }),
     review: { room: 'sw-5-r7', lesson: 'sw-5-l3' },
   }),
   mk({
     id: Q('q12'), topic: 3,
-    prompt: `מרבב ${ltr('100×1')} צריך להיבנות רק ממרבבים זהים מסוג ${ltr('8×1')}. מותר שלא כל הכניסות של כל מרבב יהיו מנוצלות. כמה מרבבי ${ltr('8×1')} דרושים בסך הכל?`,
-    a: { type: 'number', prompt: `מספר מרבבי ${ltr('8×1')}`, answer: '16', check: 'numeric', compute: () => String(muxTree(100, 8).total) },
+    prompt: `PLA מממש שתי יציאות: ${ltr('F1(A,B,C) = Σ(2, 3, 5, 7)')} ו-${ltr('F2(A,B,C) = Σ(2, 3, 4, 6)')}. אפשר לשתף איבר מכפלה בין היציאות. כמה איברי מכפלה (שורות במערך ה-AND) דרושים לכל הפחות?`,
+    a: {
+      type: 'number', prompt: 'מספר איברי המכפלה המינימלי', answer: '3', check: 'numeric',
+      compute: () => String(new Set([...minimizeSOP(3, [2, 3, 5, 7]), ...minimizeSOP(3, [2, 3, 4, 6])].map(t => formatSOP([t], ['A', 'B', 'C']))).size),
+    },
     b: claim('sw-boss-q12-b', {
-      text: `מרבב ${ltr('4×1')} יחיד, בלי שערים נוספים, יכול לממש כל פונקציה של 4 משתנים, כשמחברים לכניסות הנתונים רק 0, 1, משתנה או המשלים שלו.`,
+      text: `מימוש פונקציה של 3 משתנים במפענח ${ltr('3→8')} ושער OR מחייב לחבר לשער ה-OR את כל 8 יציאות המפענח.`,
       isTrue: false,
       reasons: [
-        'שני המשתנים שאינם בקווי הבחירה מופיעים יחד בכניסת נתונים אחת, וערך כזה אי אפשר לקבל בלי שער',
-        `מרבב ${ltr('4×1')} מספק ארבע כניסות נתונים, וארבע כניסות מספיקות לכל 16 הערכים של טבלת האמת`,
-        `קווי הבחירה של מרבב ${ltr('4×1')} מקבלים את כל ארבעת המשתנים יחד`,
+        'שער ה-OR מחובר רק ליציאות המפענח שמתאימות למינטרמים שבהם הפונקציה שווה 1',
+        'כל יציאה של המפענח משתתפת בכל פונקציה, כי המפענח אינו יודע איזה מינטרם נדרש',
+        'יציאות המפענח שמתאימות לאפסים של הפונקציה מחוברות דרך מהפכים, ולכן גם הן נכנסות',
       ],
       correctReason: 0,
-      examReason: 'שני בוררים ומשתנה בכניסות הנתונים מספיקים ל-3 משתנים בלבד',
-      knowledge: `מרבב עם n קווי בחירה מממש כל פונקציה של ${ltr('n + 1')} משתנים בלי שערים. ל-4 משתנים דרושים 3 קווי בחירה, או שערים נוספים.`,
+      examReason: 'ה-OR מחובר רק ליציאות של מינטרמים שבהם הפונקציה היא 1',
+      knowledge: 'כל יציאה של המפענח היא מינטרם אחד. הפונקציה היא OR של המינטרמים שלה בלבד, ולכן שאר היציאות נשארות לא מחוברות.',
       source: syl(4),
     }),
     c: mcq('sw-boss-q12-c', {
@@ -492,7 +515,7 @@ const newQuestions: ExamQuestion[] = [
       knowledge: `לכל צירוף של A,B,C מסתכלים על שני המינטרמים שנבדלים ב-D: שניהם 1 נותן 1, שניהם 0 נותן 0, רק זה שבו ${ltr('D = 1')} נותן D, ורק זה שבו ${ltr('D = 0')} נותן ${ltr("D'")}.`,
       source: syl(4),
     }),
-    review: { room: 'sw-5-r4', lesson: 'sw-5-l2' },
+    review: { room: 'sw-5-r7', lesson: 'sw-5-l3' },
   }),
   mk({
     id: Q('q13'), topic: 3,
@@ -529,7 +552,7 @@ const newQuestions: ExamQuestion[] = [
   // ---------------- topic 4 ----------------
   mk({
     id: Q('q14'), topic: 4,
-    prompt: `נתונה מערכת סדרתית עם שתי כניסות ${ltr('x1')} ו-${ltr('x2')}, שלושה דלגלגים ${ltr('y1, y2, y3')} ויציאה ${ltr('z')}. הניחו ש-${ltr('y1')} הוא ה-MSB ו-${ltr('x2')} הוא ה-LSB. רשמו את המצב הבא ואת היציאה עבור המצבים 000 ו-110 בלבד.`,
+    prompt: `נתונה מערכת סדרתית עם שתי כניסות ${ltr('x1')} ו-${ltr('x2')}, שלושה דלגלגים ${ltr('y1, y2, y3')} ויציאה ${ltr('z')}. קודי המצבים נכתבים ${ltr('y1y2y3')}, ובקוד הכניסות ${ltr('x1')} הוא הביט הגבוה. מלאו את המצב הבא ואת היציאה z עבור שני המצבים 000 ו-110 בלבד, לכל ארבעת צירופי הכניסה.`,
     a: { type: 'state-table', machine: MACHINE14, show: 'equations', fill: 'both', rows: [0, 6] },
     b: claim('sw-boss-q14-b', {
       text: 'המערכת הסדרתית שבסעיף א׳ היא מכונת Mealy.',
@@ -546,10 +569,10 @@ const newQuestions: ExamQuestion[] = [
     }),
     c: {
       ...mcq('sw-boss-q14-c', {
-        text: `בשרטוט כניסות S, R ו-E, ארבעה שערי NAND ושתי יציאות Q ו-${ltr("Q'")}. איזה רכיב זיכרון ממומש בשרטוט?`,
-        options: ['SR Latch רגיש לרמה גבוהה', 'SR Latch רגיש לרמה נמוכה', 'D Latch רגיש לרמה גבוהה', 'JK Flip-Flop רגיש לקצה עולה', 'SR Flip-Flop מסוג אדון-עבד', 'T Latch רגיש לרמה גבוהה'],
+        text: `במעגל שלוש כניסות A, B ו-E, ארבעה שערי NAND ושתי יציאות, Q ו-${ltr("Q'")}. בדקו מה קורה ליציאה כש-E משתנה וכש-A ו-B משתנות, וקבעו איזה רכיב זיכרון המעגל מממש.`,
+        options: ['SR Latch עם Enable, פעיל ברמה גבוהה של E', 'SR Latch עם Enable, פעיל ברמה נמוכה של E', 'D Latch פעיל ברמה גבוהה של E', 'JK Flip-Flop שמגיב לקצה עולה של E', 'SR Flip-Flop מסוג אדון-עבד', 'T Latch פעיל ברמה גבוהה של E'],
         correct: 0,
-        knowledge: `כש-${ltr('E = 0')} שני שערי הכניסה נותנים 1 והנעילה שומרת. כש-${ltr('E = 1')} הכניסות קובעות את Q: ${ltr('S = 1')} מדליק, ${ltr('R = 1')} מכבה, ו-${ltr('S = R = 1')} אסור.`,
+        knowledge: `כש-${ltr('E = 0')} שני שערי הכניסה נותנים 1 והנעילה שומרת. כש-${ltr('E = 1')}: ${ltr('A = 1')} מדליק את Q, ${ltr('B = 1')} מכבה אותו, ו-${ltr('A = B = 1')} אסור. שתי כניסות בלתי תלויות הן סימן ל-SR ולא ל-D.`,
         source: syl(9),
       }),
       figure: srNandFigure,
@@ -584,7 +607,7 @@ const newQuestions: ExamQuestion[] = [
   }),
   mk({
     id: Q('q16'), topic: 4,
-    prompt: 'בטבלה מכונה סינכרונית עם 6 מצבים, כניסה X ויציאה Z. קבצו יחד כל מצבים שקולים.',
+    prompt: 'בטבלה מכונה סינכרונית עם 6 מצבים, כניסה X ויציאה Z. קבצו יחד את כל המצבים השקולים.',
     a: {
       type: 'state-reduce', show: 'table',
       machine: { from: 'rows', stateVars: ['A', 'B', 'C'], inputs: ['X'], outputs: ['Z'], used: [0, 1, 2, 3, 4, 5], next: next16, out: out16 },
@@ -605,7 +628,7 @@ const newQuestions: ExamQuestion[] = [
     c: {
       ...mcq('sw-boss-q16-c', {
         text: 'בשרטוט שני רכיבי זיכרון בטור ושעון משותף C. איזה רכיב מתואר?',
-        options: [`D Flip-Flop מסוג אדון-עבד ${ltr('(Master-Slave)')}, רגיש לקצה עולה`, 'D Latch רגיש לרמה גבוהה', 'D Flip-Flop רגיש לקצה יורד', 'JK Flip-Flop רגיש לקצה עולה', 'SR Latch רגיש לרמה נמוכה', 'T Flip-Flop רגיש לקצה עולה'],
+        options: ['D Flip-Flop משני Latches בטור, רגיש לקצה עולה', 'D Latch רגיש לרמה גבוהה', 'D Flip-Flop משני Latches בטור, רגיש לקצה יורד', 'JK Flip-Flop רגיש לקצה עולה', 'SR Latch רגיש לרמה נמוכה', 'D Latch רגיש לרמה נמוכה'],
         correct: 0,
         knowledge: `השעון נכנס ל-Master שקוף ב-0 ול-Slave שקוף ב-1. כש-${ltr('C = 0')} ה-Master עוקב אחרי D וה-Slave נעול; כש-C עולה ל-1 ה-Master ננעל וה-Slave מעביר את הערך ל-Q. Q משתנה רק בקצה עולה.`,
         source: syl(9),
@@ -616,4 +639,11 @@ const newQuestions: ExamQuestion[] = [
   }),
 ]
 
-export const bossBank: ExamQuestion[] = [...sampleBank, ...newQuestions]
+/** Moves the right reason to `pos` (the exam shows reasons in source order, so it must not always be first). */
+const withReasonAt = (b: ExamQuestion['b'], pos: number): ExamQuestion['b'] => {
+  const right = b.reasons[b.correctReason]
+  const others = b.reasons.filter((_, i) => i !== b.correctReason)
+  others.splice(pos, 0, right)
+  return { ...b, reasons: others, correctReason: pos }
+}
+export const bossBank: ExamQuestion[] = [...sampleBank, ...newQuestions].map((q, i) => ({ ...q, b: withReasonAt(q.b, (i + 1) % 3) }))

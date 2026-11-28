@@ -24,15 +24,21 @@ describe('boss bank', () => {
     for (const t of [1, 2, 3, 4]) expect(bank.filter(x => x.topic === t).length).toBe(4)
     expect(bank.filter(x => !x.b.isTrue).length / bank.length).toBeGreaterThanOrEqual(0.4)
   })
+  it('the right reason is not always in the same place', () => {
+    const count = [0, 1, 2].map(i => bank.filter(x => x.b.correctReason === i).length)
+    for (const c of count) expect(c).toBeGreaterThanOrEqual(4)
+    // the sample questions keep their reasons, only reordered
+    expect(q(1).b.reasons[q(1).b.correctReason]).toContain('מעריך מוטה 0 יחד עם מנטיסה 0')
+  })
   it('kmap minimal cover is smaller than the minterm count', () => {
     for (const x of bank) if (x.a.type === 'kmap') expect(minimizeSOP(x.a.nVars, x.a.minterms, x.a.dontCares).length).toBeLessThan(x.a.minterms.length)
   })
   it('topic 1 re-derived', () => {
     // q5 code TG, independent string implementation
-    const tg = (w: string) => { const b = (i: number) => Number(w[4 - i]); const d = [b(4), b(3) ^ b(4)]; for (let i = 2; i >= 0; i--) d.push(b(i + 2) ? b(i) ^ b(i + 1) : b(i)); return d.join('') }
+    const tg = (dec: string) => { const w = Number(dec).toString(2).padStart(5, '0'); const b = (i: number) => Number(w[4 - i]); const d = [b(4), b(3) ^ b(4)]; for (let i = 2; i >= 0; i--) d.push(b(i + 2) ? b(i) ^ b(i + 1) : b(i)); return d.join('') }
     const a5 = q(5).a as P<'code'>
     expect(a5.inputs.map(a5.encode)).toEqual(a5.inputs.map(tg))
-    expect(a5.encode('10110')).toBe('11111')
+    expect(a5.encode('22')).toBe('11111')
     expect(right(5)).toBe('−42')
     expect(parseInt('11010110', 2) - 256).toBe(-42)
     expect(encodeIEEE754(1.5).mantissa).toBe(1 << 22) // hidden bit: 23 stored bits, 24 significant
@@ -43,9 +49,12 @@ describe('boss bank', () => {
     expect([h.sign, h.mantissa, h.exponent, qd.sign, qd.mantissa, qd.exponent]).toEqual([0, 0, 126, 0, 0, 125])
     expect(right(6)).toBe('[0.25, 0.5)')
     expect(q(6).c.options.length).toBe(new Set(q(6).c.options).size)
-    // q7: (r+3)(r+4) = 2r^2+4 -> r = 8
-    expect([5, 6, 7, 8, 9, 10, 11].filter(r => (r + 3) * (r + 4) === 2 * r * r + 4)).toEqual([8])
-    expect((q(7).a as P<'number'>).answer).toBe('8')
+    // q7: 5314_8 - 2756_8 by subtraction and by adding the 8's complement (drop the carry)
+    const diff = parseInt('5314', 8) - parseInt('2756', 8)
+    const viaComplement = (parseInt('5314', 8) + (8 ** 4 - parseInt('2756', 8))) % 8 ** 4
+    expect(viaComplement).toBe(diff)
+    expect((q(7).a as P<'number'>).answer).toBe(diff.toString(8).padStart(4, '0'))
+    expect((q(7).a as P<'number'>).compute!()).toBe(diff.toString(8).padStart(4, '0'))
     const gray = (n: number) => (n ^ (n >> 1)).toString(2).padStart(4, '0')
     expect(gray(9)).toBe('1101'); expect(right(7)).toBe(gray(10)); expect(gray(10)).toBe('1111')
     // parity detects but cannot locate: every single flip gives the same odd syndrome
@@ -74,9 +83,9 @@ describe('boss bank', () => {
     expect(good).toEqual([opts[q(8).c.correct]])
     // q9
     const d = q(9).a as P<'delay'>
-    expect(d.answer).toBe(75 + 4 * 100 + 75)
-    expect(q(9).b.knowledge).toContain('475'); expect(q(9).b.knowledge).toContain('875')
-    expect(75 + 8 * 100).not.toBe(2 * (75 + 4 * 100))
+    expect(d.answer).toBe(30 + 6 * 80 + 30)
+    expect(q(9).b.knowledge).toContain('350'); expect(q(9).b.knowledge).toContain('670')
+    expect(30 + 8 * 80).not.toBe(2 * (30 + 4 * 80))
     const f = (a: number, b: number, c: number) => (c || (a && b) ? 1 : 0)
     const min = minimizeSOP(3, [1, 3, 5, 6], [7])
     expect(min.length).toBe(2)
@@ -103,16 +112,13 @@ describe('boss bank', () => {
     expect((q(11).a as P<'number'>).answer).toBe(String(2 ** 6 * Math.ceil(Math.log2(49 + 1))))
     expect(2 ** 6 * 6).toBe(384)
     for (const n of [2, 5, 9]) expect(2 ** (n + 1) * 3).toBe(2 * 2 ** n * 3)
-    expect((q(12).a as P<'number'>).answer).toBe(String(13 + 2 + 1))
-    // q12 b: collect every function a 4x1 MUX reaches with selects from variables and data 0/1/var/complement
-    const vars = [0, 1, 2, 3].map(v => { let m = 0; for (let r = 0; r < 16; r++) if (r >> (3 - v) & 1) m |= 1 << r; return m })
-    const sig = [0, 0xffff, ...vars, ...vars.map(m => ~m & 0xffff)]
-    const reach = new Set<number>()
-    for (const s1 of vars) for (const s0 of vars) for (const d0 of sig) for (const d1 of sig) for (const d2 of sig) for (const d3 of sig) {
-      const ns1 = ~s1 & 0xffff, ns0 = ~s0 & 0xffff
-      reach.add((ns1 & ns0 & d0) | (ns1 & s0 & d1) | (s1 & ns0 & d2) | (s1 & s0 & d3))
-    }
-    expect(reach.size).toBeLessThan(65536)
+    // q11 c: ROM bits
+    expect(right(11)).toContain(String(2 ** 8 * 3))
+    // q12 a: minimal covers are unique, shared term A'B: {A'B, AC} and {A'B, AC'} -> 3 distinct product terms
+    expect(minimizeSOP(3, [2, 3, 5, 7]).length).toBe(2); expect(minimizeSOP(3, [2, 3, 4, 6]).length).toBe(2)
+    expect((q(12).a as P<'number'>).answer).toBe('3'); expect((q(12).a as P<'number'>).compute!()).toBe('3')
+    // q12 b: only the minterm outputs go to the OR (F = Σ(1,6) uses 2 of 8)
+    expect([1, 6].length).toBeLessThan(8)
     // q12 c
     const ms = [1, 2, 4, 6, 7, 11, 13, 14]
     const data = Array.from({ length: 8 }, (_, k) => { const f = (d: number) => ms.includes(2 * k + d) ? 1 : 0; return [f(0), f(1)] }).map(([l, h]) => l && h ? '1' : !l && !h ? '0' : h ? 'D' : "D'")
@@ -125,7 +131,7 @@ describe('boss bank', () => {
   it('circuits: reference is correct and no smaller solution exists', () => {
     for (const id of [10, 13]) {
       const a = q(id).a as P<'circuit'>
-      expect(a.optimalGates).toBe(id === 10 ? 4 : 4)
+      expect(a.optimalGates).toBe(4)
       expect(q(id).aNeedsOptimal).toBe(true)
     }
     // exhaustive search: no 3-gate NOR comparator, no 3-gate NAND mux
@@ -185,7 +191,7 @@ describe('boss bank', () => {
       return val
     }
     let st: Record<string, number> = { 'L.Q': 0, 'L.Qn': 1 }
-    const step = (S: number, R: number, E: number) => { st = settle(srNandFigure, { S, R, E }, st); return st['L.Q'] }
+    const step = (S: number, R: number, E: number) => { st = settle(srNandFigure, { A: S, B: R, E }, st); return st['L.Q'] }
     expect(step(1, 0, 1)).toBe(1); expect(step(0, 0, 1)).toBe(1); expect(step(0, 1, 0)).toBe(1) // disabled: holds
     expect(step(0, 1, 1)).toBe(0); expect(step(0, 0, 1)).toBe(0); expect(step(1, 0, 0)).toBe(0)
     // master-slave: Q follows D only when C rises

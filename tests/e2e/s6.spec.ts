@@ -26,7 +26,12 @@ for (const q of NEW) {
     await expect(page.getByTestId(`exam-tab-${idx}`)).toContainText(/\d\/3/)
     if (q.c.figure) await expect(panel.locator('svg').first()).toBeVisible()
     if (['q5', 'q10', 'q14', 'q16'].some(k => q.id.endsWith(k))) {
-      await page.screenshot({ path: `${SHOTS}/task-6-${q.id}-${page.viewportSize()!.width}.png`, fullPage: true })
+      // the sticky header would cover the page in a full-page capture
+      await page.addStyleTag({ content: '*{position:static !important}' })
+      for (const width of [1280, 400]) {
+        await page.setViewportSize({ width, height: 900 })
+        await panel.screenshot({ path: `${SHOTS}/task-6-${q.id}-${width}.png` })
+      }
     }
   })
 }
