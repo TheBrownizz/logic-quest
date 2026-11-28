@@ -10,6 +10,7 @@ export type Route =
   | { name: 'collection' }
   | { name: 'boss' }
   | { name: 'exam'; mode: 'full' | 'short' }
+  | { name: 'privacy' }
   | { name: 'notfound' }
 
 export function parseHash(hash: string): Route {
@@ -27,6 +28,7 @@ export function parseHash(hash: string): Route {
   if (a === 'collection' && parts.length === 1) return { name: 'collection' }
   if (a === 'boss' && parts.length === 1) return { name: 'boss' }
   if (a === 'exam' && (b === 'full' || b === 'short') && parts.length === 2) return { name: 'exam', mode: b }
+  if (a === 'privacy' && parts.length === 1) return { name: 'privacy' }
   return { name: 'notfound' }
 }
 
@@ -55,6 +57,7 @@ export const hrefs = {
   /** The world's boss (the mock exam's start page). */
   boss: '#/boss',
   exam: (mode: 'full' | 'short') => `#/exam/${mode}`,
+  privacy: '#/privacy',
 }
 
 export function useRoute(): Route {
