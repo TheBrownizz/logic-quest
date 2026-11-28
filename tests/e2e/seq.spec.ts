@@ -218,6 +218,25 @@ test.describe('the mock exam', () => {
     expect((await readSave(page)).exams?.attempts ?? []).toEqual([])
   })
 
+  test('part ב reasons and part ג options are shown in the seeded shuffled order; grading uses the source index', async ({ page }) => {
+    const T = Date.UTC(2026, 10, 28, 12, 0, 0)
+    await page.clock.setFixedTime(T)
+    await seed(page, allOpen())
+    await page.goto('/#/exam/full')
+    await page.getByTestId('exam-start').click()
+    const exam = buildExam(bank, 'full', T)
+    for (let i = 0; i < exam.questions.length; i++) {
+      await page.getByTestId(`exam-tab-${i}`).click()
+      const panel = page.getByTestId(`exam-q-${i}`)
+      await expect(panel.locator('article')).toHaveAttribute('data-qid', exam.questions[i].id)
+      const ids = async (box: string) => panel.getByTestId(box).locator('label').evaluateAll(ls => ls.map(l => l.getAttribute('data-testid')))
+      expect(await ids('exam-reason')).toEqual(exam.reasonOrder[i].map(k => `reason-${k}`))
+      expect(await ids('exam-mcq')).toEqual(exam.order[i].map(k => `mcq-opt-${k}`))
+    }
+    // the right reason is not always shown first in this exam
+    expect(exam.questions.some((q, i) => exam.reasonOrder[i][0] !== q.b.correctReason)).toBe(true)
+  })
+
   test('a full exam submitted with every ב and ג right scores 60 and shows the per-topic breakdown', async ({ page }) => {
     await seed(page, allOpen())
     await page.goto('/#/exam/full')

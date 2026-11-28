@@ -147,7 +147,7 @@ function ExamRun({ world, exam, deadline, onEnd }: { world: World; exam: Exam; d
       )}
       {exam.questions.map((q, i) => (
         <div key={q.id} hidden={cur !== i} role="tabpanel" data-testid={`exam-q-${i}`}>
-          <QuestionView world={world} q={q} n={i + 1} order={exam.order[i]} ans={answers[i]} set={p => set(i, p)} />
+          <QuestionView world={world} q={q} n={i + 1} order={exam.order[i]} reasonOrder={exam.reasonOrder[i]} ans={answers[i]} set={p => set(i, p)} />
           <div className="row exam-nav">
             {i > 0 && <button type="button" className="btn ghost" onClick={() => setCur(i - 1)}>→ לשאלה הקודמת</button>}
             {i + 1 < exam.questions.length && <button type="button" className="btn" data-testid="exam-next" onClick={() => setCur(i + 1)}>לשאלה הבאה ←</button>}
@@ -158,7 +158,7 @@ function ExamRun({ world, exam, deadline, onEnd }: { world: World; exam: Exam; d
   )
 }
 
-function QuestionView({ world, q, n, order, ans, set }: { world: World; q: ExamQuestion; n: number; order: number[]; ans: PartAnswers; set: (p: Partial<PartAnswers>) => void }) {
+function QuestionView({ world, q, n, order, reasonOrder, ans, set }: { world: World; q: ExamQuestion; n: number; order: number[]; reasonOrder: number[]; ans: PartAnswers; set: (p: Partial<PartAnswers>) => void }) {
   const [attempt, setAttempt] = useState(0)
   const host = useMemo<PuzzleHost>(() => ({
     hints: [], helped: false, markHelped: () => {}, stars: false, exam: true,
@@ -191,10 +191,10 @@ function QuestionView({ world, q, n, order, ans, set }: { world: World; q: ExamQ
         </fieldset>
         <fieldset className="choice" data-testid="exam-reason">
           <legend>2. בחרו את הנימוק <small className="muted">(5%)</small></legend>
-          {q.b.reasons.map((r, i) => (
+          {reasonOrder.map(i => (
             <label key={i} className={`choice-opt${ans.reason === i ? ' on' : ''}`} data-testid={`reason-${i}`}>
               <input type="radio" name={`${q.id}-reason`} checked={ans.reason === i} onChange={() => set({ reason: i })} />
-              <Prose text={r} />
+              <Prose text={q.b.reasons[i]} />
             </label>
           ))}
         </fieldset>

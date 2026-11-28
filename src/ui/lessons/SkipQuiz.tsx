@@ -57,7 +57,7 @@ export function SkipQuiz({ lesson, onPass, onFail, onClose, passed }: {
         <div className="check-opts" role="group" aria-label="תשובות">
           {q.options.map((o, i) => (
             <button key={i} type="button" className={`check-opt${phase.right && i === q.correct ? ' right' : ''}`}
-              data-testid={`quiz-opt-${i}`} disabled={phase.right} onClick={() => answer(i)}>
+              data-testid={`quiz-opt-${q.order[i]}`} disabled={phase.right} onClick={() => answer(i)}>
               <span className="check-mark" aria-hidden>{phase.right && i === q.correct ? '✓' : ''}</span>
               <Prose text={o} />
             </button>

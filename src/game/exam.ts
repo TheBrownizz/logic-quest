@@ -21,6 +21,8 @@ export interface Exam {
   questions: ExamQuestion[]
   /** For each question, the MCQ option indices in the order shown. */
   order: number[][]
+  /** For each question, part ב's reason indices in the order shown (graded by the index, not the position). */
+  reasonOrder: number[][]
 }
 
 /**
@@ -60,7 +62,10 @@ export function buildExam(bank: ExamQuestion[], mode: ExamMode, seed: number): E
     topics = [...(others.length ? [others[Math.floor(rng() * others.length)]] : []), 4]
   }
   const questions = topics.map(pick).filter((q): q is ExamQuestion => q !== undefined)
-  return { mode, seed, minutes: EXAM_MINUTES[mode], questions, order: questions.map(q => shuffle(q.c.options.map((_, i) => i), rng)) }
+  const order = questions.map(q => shuffle(q.c.options.map((_, i) => i), rng))
+  // drawn after `order`, so a seed still gives the same questions and MCQ order as before reasons were shuffled
+  const reasonOrder = questions.map(q => shuffle(q.b.reasons.map((_, i) => i), rng))
+  return { mode, seed, minutes: EXAM_MINUTES[mode], questions, order, reasonOrder }
 }
 
 export interface QuestionScore { id: string; topic: ExamTopic; a: number; verdict: number; reason: number; c: number; total: number }

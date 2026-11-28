@@ -39,6 +39,27 @@ describe('buildExam', () => {
     const e = buildExam(bank, 'full', 3)
     for (const o of e.order) expect([...o].sort()).toEqual([0, 1, 2, 3, 4, 5])
   })
+  it('part ב reasons are shuffled by the seed; `reasonOrder` maps shown positions to reason indices', () => {
+    const shownAt = new Set<number>()
+    for (let seed = 1; seed < 30; seed++) {
+      const e = buildExam(bank, 'full', seed)
+      expect(e.reasonOrder).toHaveLength(e.questions.length)
+      e.questions.forEach((q, i) => {
+        expect([...e.reasonOrder[i]].sort()).toEqual(q.b.reasons.map((_, k) => k))
+        shownAt.add(e.reasonOrder[i].indexOf(q.b.correctReason))
+      })
+      expect(buildExam(bank, 'full', seed)).toEqual(e)
+    }
+    expect(shownAt.size).toBeGreaterThan(1) // the right reason is not always in the same place
+  })
+  it('grades the reason by its index, whatever position it was shown at', () => {
+    for (let seed = 1; seed < 10; seed++) {
+      const e = buildExam(bank, 'full', seed)
+      expect(scoreExam(e, e.questions.map(right)).score).toBe(100)
+      const ans = e.questions.map((q, i) => ({ ...right(q), reason: e.reasonOrder[i][0] === q.b.correctReason ? e.reasonOrder[i][1] : e.reasonOrder[i][0] }))
+      expect(scoreExam(e, ans).score).toBe(80)
+    }
+  })
 })
 
 describe('scoreExam', () => {

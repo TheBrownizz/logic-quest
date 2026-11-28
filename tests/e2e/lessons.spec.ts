@@ -146,6 +146,9 @@ test('a saved step that no longer exists resumes at step 1', async ({ page }) =>
 async function answerQuiz(page: Page, correct: boolean) {
   const qid = await page.getByTestId('quiz-q').getAttribute('data-qid')
   const q = lesson.skipQuiz.find(x => x.id === qid)!
+  // options are shuffled; their test ids stay on the source index
+  const ids = await page.getByTestId('quiz-q').locator('.check-opt').evaluateAll(bs => bs.map(b => b.getAttribute('data-testid')))
+  expect([...ids].sort()).toEqual(q.options.map((_, i) => `quiz-opt-${i}`).sort())
   await page.getByTestId(`quiz-opt-${correct ? q.correct : (q.correct + 1) % q.options.length}`).click()
 }
 
