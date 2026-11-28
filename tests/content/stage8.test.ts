@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { expectStageValid } from './stageTestUtils'
 import { expectFullLesson, expectLessonsValid } from './lessonTestUtils'
-import { CNT4, DET00, DET101, DET11, FIVE3, MOD3, PAR4, SIX3, TOG1, ffCount } from '../../src/content/switching/stage8-rooms'
+import { CNT4, CNT4X, DET00, DET010, DET101, DET11, FIVE3, MOD3, PAR4, SIX3, TOG1, ffCount } from '../../src/content/switching/stage8-rooms'
 import { designFunctions, minLiterals, tableOf, varsOf } from '../../src/ui/lab/seqLogic'
 import { reduceStates, canUseSingleFlipFlop } from '../../src/logic/fsm'
 import { nextState } from '../../src/logic/sequential'
@@ -30,6 +30,7 @@ describe('stage 8: structure', () => {
   it('counts, sample rooms kept, lessons', () => {
     expect(stage.rooms.slice(0, 2).map(r => r.id)).toEqual(['sw-8-r1', 'sw-8-r2'])
     expect(stage.rooms.length).toBeGreaterThanOrEqual(6)
+    expect(stage.rooms.some(x => x.id === 'sw-8-r11')).toBe(true)
     expect(stage.cards.length).toBeGreaterThanOrEqual(15)
     const claims = stage.cards.filter((c): c is Claim => c.kind === 'claim')
     expect(claims.filter(c => !c.isTrue).length / claims.length).toBeGreaterThanOrEqual(0.4)
@@ -59,6 +60,9 @@ describe('stage 8: answers re-derived by hand', () => {
     expect(rows(DET11)).toEqual([[0, 0, 0, 0], [0, 1, 1, 0], [1, 0, 0, 0], [1, 1, 1, 1]])
     // "00": S1 means the last input was 0; Z in S1 with X=0
     expect(rows(DET00)).toEqual([[0, 0, 1, 0], [0, 1, 0, 0], [1, 0, 1, 1], [1, 1, 0, 0]])
+    // "010" with overlap: S0 -0-> S1, -1-> S0; S1 -0-> S1, -1-> S2; S2 -0-> S1 with Z (the 0 starts a new 010), -1-> S0
+    expect(rows(DET010).slice(0, 6)).toEqual([[0, 0, 1, 0], [0, 1, 0, 0], [1, 0, 1, 0], [1, 1, 2, 0], [2, 0, 1, 1], [2, 1, 0, 0]])
+    expect(run(DET010, 0, '01010')).toBe('00101')
     // "101": S0 -0-> S0, S0 -1-> S1, S1 -0-> S2, S1 -1-> S1, S2 -0-> S0, S2 -1-> S1 with Z; code 3 unused
     expect(rows(DET101).slice(0, 6)).toEqual([[0, 0, 0, 0], [0, 1, 1, 0], [1, 0, 2, 0], [1, 1, 1, 0], [2, 0, 0, 0], [2, 1, 1, 1]])
     expect(tableOf(DET101).rows.slice(6).every(r => r.next === null)).toBe(true)
@@ -67,6 +71,9 @@ describe('stage 8: answers re-derived by hand', () => {
     // 101: B+ =1 when next is S1 (X=1 from every state): rows 1,3,5 ; A+ =1 only for S1,X=0 (row 2); Z only row 5; rows 6,7 free
     expect(fns(DET101, 'D')).toEqual([['DA', [2], [6, 7]], ['DB', [1, 3, 5], [6, 7]], ['Z', [5], [6, 7]]])
     expect(lit(DET101, 'D')).toBe(2 + 1 + 2) // DA = BX', DB = X, Z = AX
+    // 010: A+ =1 only for S1,X=1 (row 3, dc 6,7) = BX; B+ = 1 when the next state is S1, i.e. every X=0 row (0,2,4, dc 6) = X'; Z row 4 (dc 6,7) = AX'
+    expect(fns(DET010, 'D')).toEqual([['DA', [3], [6, 7]], ['DB', [0, 2, 4], [6, 7]], ['Z', [4], [6, 7]]])
+    expect(lit(DET010, 'D')).toBe(2 + 1 + 2)
     // mod 3 sample: D total 10 (as in the shell test)
     expect(lit(MOD3, 'D')).toBe(10)
   })
@@ -75,6 +82,12 @@ describe('stage 8: answers re-derived by hand', () => {
     expect(lit(CNT4, 'T')).toBe(2 + 1 + 2) // TA = BX, TB = X, Z = AB
     expect(fns(TOG1, 'T')).toEqual([['TA', [1, 3], []], ['Z', [2, 3], []]])
     expect(lit(TOG1, 'T')).toBe(1 + 1)
+  })
+  it('mod-4 counter with an XOR output gate (sequential plus combinational)', () => {
+    // Z = 1 when the count is 1 or 2: rows (A B X) 010,011,100,101 = 2,3,4,5; Z = A'B + AB' (4 literals), TA = BX, TB = X
+    expect(fns(CNT4X, 'T')).toEqual([['TA', [3, 7], []], ['TB', [1, 3, 5, 7], []], ['Z', [2, 3, 4, 5], []]])
+    expect(lit(CNT4X, 'T')).toBe(2 + 1 + 4)
+    expect(mcqText('sw-8-c20')).toBe("A'B + AB'")
   })
   it('JK covers of the mod-3 counter by hand', () => {
     // rows 000 001 010 011 100 101; A: 0 0 0 1 1 0 (next A), B: 0 0 1 0 0 0 ... see derivation in the report
@@ -162,12 +175,12 @@ describe('stage 8: lessons', () => {
   it('l1', () => {
     const l = lessons[0]
     expect(opt(l, 'z-after')).toBe('Z = 1 ונשארים ב-S1') // S1, X=1: row 11 -> next 1, Z 1
-    expect(num(l, 'z-rows')).toBe('1')
     expect(opt(l, 'da')).toBe('X')
-    expect(opt(l, 'da101')).toBe("BX'") // 2 and 6 differ in A only
-    expect([q(l, 'q2'), q(l, 'q3'), q(l, 'q4'), q(l, 'q6'), q(l, 'q7')]).toEqual(['1', '8', 'X', 'S0', 'AX'])
+    expect(opt(l, 'ov-s2')).toBe('S1') // 01 then 0 completes 010; that 0 starts a new one
+    expect(opt(l, 'da010')).toBe('BX') // cells 3 and 7 differ in A only
+    expect([q(l, 'q2'), q(l, 'q3'), q(l, 'q4'), q(l, 'q6'), q(l, 'q7')]).toEqual(['1', '8', "X'", 'S0', 'AX'])
     const pick = l.steps.find(s => s.id === 'map-da') as Extract<Step, { kind: 'widget' }>
-    expect(pick.goal).toEqual({ kind: 'pick', cells: [2, 6] })
+    expect(pick.goal).toEqual({ kind: 'pick', cells: [3, 7] })
   })
   it('l2', () => {
     const l = lessons[1]
@@ -175,6 +188,7 @@ describe('stage 8: lessons', () => {
     expect(num(l, 'hold')).toBe('0')
     expect(opt(l, 'after3')).toBe('S3') // 0 -> 1 -> 2 -> 3
     expect(opt(l, 'jk-hold')).toBe('J = x, K = 0')
+    expect(opt(l, 'jk-row')).toBe('JA = 1, KB = 1') // S1 -> S2: A 0->1 (J=1), B 1->0 (K=1)
     expect([q(l, 'q2'), q(l, 'q3'), q(l, 'q5'), q(l, 'q6')]).toEqual(['T = 1', 'J = x, K = 1', 'X', 'J = 0, K = x'])
   })
   it('l3', () => {
@@ -185,6 +199,13 @@ describe('stage 8: lessons', () => {
     expect(num(l, 'ff-after')).toBe('2')
     expect(opt(l, 'one-ff')).toMatch(/^כן/)
     expect([q(l, 'q1'), q(l, 'q2'), q(l, 'q3'), q(l, 'q6')]).toEqual(['3', '3', '4', '1'])
+  })
+  it('lessons do not give away the rooms: no lesson text states r5 or r6 equations for the 101 detector', () => {
+    const text = clean(JSON.stringify(lessons))
+    expect(text).not.toContain("DA = BX'")
+    expect(text).not.toContain('DB = X')
+    const pick = lessons[0].steps.find(s => s.id === 'map-da') as Extract<Step, { kind: 'widget' }>
+    expect(JSON.stringify(pick.config)).toContain('[3]') // the 010 map, not the 101 map (minterm 2)
   })
   it('no check depends on a stage-7 room, and l3 points back to stage 7', () => {
     const text = JSON.stringify(lessons)

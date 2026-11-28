@@ -5,7 +5,7 @@ import { excitation } from '../../logic/sequential'
 import { formatSOP, minimizeSOP } from '../../logic/qm'
 import { cardsFor, ltr } from './helpers'
 import { syl } from './syllabus'
-import { CNT4, DET101, SIX3, ffCount } from './stage8-rooms'
+import { CNT4, CNT4X, DET101, SIX3, ffCount } from './stage8-rooms'
 
 const { claim, mcq } = cardsFor('sw-8-design')
 const FF = syl(9)
@@ -27,6 +27,7 @@ function minimal(spec: typeof DET101, ff: 'D' | 'T', i: number, vars: string[]):
 const DB_101 = minimal(DET101, 'D', 1, ['A', 'B', 'X'])
 const Z_101 = minimal(DET101, 'D', 2, ['A', 'B', 'X'])
 const TA_CNT = minimal(CNT4, 'T', 0, ['A', 'B', 'X'])
+const Z_XOR = minimal(CNT4X, 'T', 2, ['A', 'B', 'X'])
 
 /** The Z outputs of the 101 detector for an input string, stepped through its state table. */
 function runDet101(bits: string): string {
@@ -207,7 +208,7 @@ export const stage8Cards: Card[] = [
   }),
   claim('sw-8-c12', {
     text: 'בגלאי של הרצף 101 עם חפיפה, הרצף 10101 מפעיל את היציאה פעמיים.',
-    isTrue: OUT_SEQ !== '' && runDet101('10101').split('1').length - 1 === 2,
+    isTrue: runDet101('10101').split('1').length - 1 === 2,
     reasons: [
       'ה-1 האמצעי הוא גם סוף של 101 ראשון וגם תחילת 101 שני, והמכונה ממשיכה משם בלי לחזור להתחלה',
       'כל חמשת הביטים נקלטים כרצף אחד ארוך, ולכן היציאה מופעלת פעם אחת',
@@ -243,7 +244,7 @@ export const stage8Cards: Card[] = [
     source: FF,
   }),
   mcq('sw-8-c17', {
-    text: `בגלאי הרצף 101 עם חפיפה (יציאה 1 ברגע שנקלט ה-1 האחרון של 101), מזינים ברצף את ${ltr(SEQ)}. מהי רצף היציאות Z?`,
+    text: `בגלאי הרצף 101 עם חפיפה (יציאה 1 ברגע שנקלט ה-1 האחרון של 101), מזינים ברצף את ${ltr(SEQ)}. מהו רצף היציאות Z?`,
     ...six(ltr(OUT_SEQ), 2, [ltr(OUT_NOOV), ltr('0000101'), ltr('0001011'), ltr('0101010'), ltr('0000010')]),
     knowledge: `אחרי הזיהוי הראשון המכונה עוברת ל-S1, ולכן ה-1 האחרון משתתף גם בזיהוי השני: ${ltr(SEQ)} נותן ${ltr(OUT_SEQ)}. בלי חפיפה היה מתקבל ${ltr(OUT_NOOV)}.`,
     source: DESIGN,
@@ -258,6 +259,12 @@ export const stage8Cards: Card[] = [
     text: `${SPEC_101} מהי משוואת היציאה Z המינימלית, כשמנצלים את ה-Don't Care של הקוד 11?`,
     ...six(ltr(Z_101), 5, [ltr("AB'X"), ltr('BX'), ltr('A'), ltr('X'), ltr("A + X")]),
     knowledge: `Z שווה 1 רק בשורה 101. השורות 110 ו-111 הן Don't Care, והצמד 101 ו-111 מתכווץ ל-${ltr('AX')}. בלי ה-Don't Care היה צריך ${ltr("AB'X")}.`,
+    source: DESIGN,
+  }),
+  mcq('sw-8-c20', {
+    text: `מונה מודולו 4 עם הפעלה ${ltr('X')}, וליציאתו מחובר רכיב צירופי: ${ltr('Z = 1')} כשהספירה היא 1 או 2, כלומר ${ltr('AB = 01')} או ${ltr('AB = 10')}. מהי משוואת Z המינימלית?`,
+    ...six(ltr(Z_XOR), 3, [ltr('A + B'), ltr('AB'), ltr("A'B'"), ltr("A'B + AB"), ltr("A + B'")]),
+    knowledge: `Z תלויה בשני הדלגלגים ולא בכניסה X: ${ltr("Z = A'B + AB'")}, כלומר ${ltr('A ⊕ B')}. הרכיב הצירופי לא משנה את המצב הבא, רק את היציאה.`,
     source: DESIGN,
   }),
 ]

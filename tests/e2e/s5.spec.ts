@@ -43,7 +43,7 @@ test.describe('stage 8 rooms', () => {
       await solved(page)
     }
   })
-  for (const [id, ff] of [['sw-8-r5', 'D'], ['sw-8-r7', 'T'], ['sw-8-r8', 'JK']] as const) {
+  for (const [id, ff] of [['sw-8-r5', 'D'], ['sw-8-r7', 'T'], ['sw-8-r8', 'JK'], ['sw-8-r11', 'T']] as const) {
     test(`${id}: the minimal ${ff} equations earn the optimal star`, async ({ page }) => {
       await page.goto(`/#/room/${id}`)
       await typeEquations(page, id, ff)

@@ -24,8 +24,21 @@ export const DET101: MachineSpec = {
   from: 'rows', stateVars: ['A', 'B'], inputs: ['X'], outputs: ['Z'], used: [0, 1, 2],
   next: [[0, 1], [2, 1], [0, 1], [0, 0]], out: [[0, 0], [0, 0], [0, 1], [0, 0]],
 }
+/**
+ * Mealy detector of "010" with overlap, used in lesson 1 (not in a room): S0 = no progress, S1 = saw "0", S2 = saw "01".
+ * Z = 1 on the last 0 of 010, and that 0 starts a new "0", so the machine goes to S1. Code 11 is unused.
+ */
+export const DET010: MachineSpec = {
+  from: 'rows', stateVars: ['A', 'B'], inputs: ['X'], outputs: ['Z'], used: [0, 1, 2],
+  next: [[1, 0], [1, 2], [1, 0], [0, 0]], out: [[0, 0], [0, 0], [1, 0], [0, 0]],
+}
 /** Mod-4 counter with enable: counts up on X = 1 and holds on X = 0; Z = 1 in S3. */
 export const CNT4: MachineSpec = { from: 'rows', stateVars: ['A', 'B'], inputs: ['X'], outputs: ['Z'], next: [[0, 1], [1, 2], [2, 3], [3, 0]], out: [[0, 0], [0, 0], [0, 0], [1, 1]] }
+/**
+ * Sequential plus combinational: the same mod-4 counter, but the output goes through a combinational gate on the
+ * state bits: Z = 1 when the count is 1 or 2, that is, when A differs from B (an XOR).
+ */
+export const CNT4X: MachineSpec = { from: 'rows', stateVars: ['A', 'B'], inputs: ['X'], outputs: ['Z'], next: [[0, 1], [1, 2], [2, 3], [3, 0]], out: [[0, 0], [1, 1], [1, 1], [0, 0]] }
 /** One-bit toggle with enable: A toggles on X = 1; Z = A. */
 export const TOG1: MachineSpec = { from: 'rows', stateVars: ['A'], inputs: ['X'], outputs: ['Z'], next: [[0, 1], [1, 0]], out: [[0, 0], [1, 1]] }
 /** A parity machine with redundant states: S0,S2 = even number of 1s, S1,S3 = odd. Four states reduce to two: {S0,S2}, {S1,S3}. */
@@ -77,7 +90,7 @@ export const stage8Rooms: Room[] = [
   },
   {
     id: 'sw-8-r4', title: 'גלאי הרצף 101',
-    intro: `מתכננים גלאי של הרצף 101 עם חפיפה: ${ltr('Z = 1')} ברגע שנקלט ה-1 האחרון של הרצף. מצבים: S0 ${ltr('(AB = 00)')} אין התקדמות, S1 ${ltr('(AB = 01)')} נקלט 1, S2 ${ltr('(AB = 10)')} נקלט 10. הקוד 11 לא בשימוש. ה-1 האחרון של 101 הוא גם התחלה של רצף חדש. מלאו את מצב הבא ${ltr('A+B+')} ואת Z בשש השורות.`,
+    intro: `מתכננים גלאי של הרצף 101 עם חפיפה: ${ltr('Z = 1')} ברגע שנקלט ה-1 האחרון של הרצף. מצבים: S0 ${ltr('(AB = 00)')} אין התקדמות, S1 ${ltr('(AB = 01)')} נקלט 1, S2 ${ltr('(AB = 10)')} נקלט 10. הקוד 11 לא בשימוש. ה-1 האחרון של 101 הוא גם התחלה של רצף חדש. מלאו את המצב הבא ${ltr('A+B+')} ואת Z בשש השורות.`,
     puzzle: { type: 'state-table', show: 'none', machine: DET101 },
     hints: [
       { text: `ממצב S0: הכניסה 0 לא מקדמת, והכניסה 1 מובילה ל-S1. ממצב S1: הכניסה 0 מובילה ל-S2.` },
@@ -90,13 +103,13 @@ export const stage8Rooms: Room[] = [
     intro: `הדיאגרמה היא של גלאי הרצף 101 עם הקידוד הנתון: ${ltr('S0 = 00')}, ${ltr('S1 = 01')}, ${ltr('S2 = 10')}. כתבו את משוואות ה-D של A ו-B ואת היציאה Z, בצורת SOP מינימלית. הקוד 11 לא בשימוש, ולכן השורות שלו Don't Care.`,
     puzzle: { type: 'fsm-equations', show: 'diagram', machine: DET101 },
     hints: [
-      { text: 'לכל דלגלג טבלת אמת: DA היא עמודת A במצב הבא, ו-DB היא עמודת B במצב הבא.' },
+      { text: `לכל דלגלג טבלת אמת: ${ltr('DA')} היא עמודת A במצב הבא, ו-${ltr('DB')} היא עמודת B במצב הבא.` },
       { text: 'השורות 110 ו-111 הן Don\'t Care בכל שלוש הפונקציות: אפשר לכלול אותן בקבוצה כשזה מגדיל אותה.' },
     ],
   },
   {
     id: 'sw-8-r6', title: 'מפת קרנו של DA',
-    intro: `בגלאי 101 המשתנים הם ${ltr('A, B')} והכניסה ${ltr('X')}. במפה, C הוא X. סמנו את הכיסוי המינימלי של DA: הפונקציה שהדלגלג A צריך בכניסתו. השורות של הקוד 11 הן Don't Care.`,
+    intro: `בגלאי 101 המשתנים הם ${ltr('A, B')} והכניסה ${ltr('X')}. במפה, ${ltr('C')} הוא ${ltr('X')}. סמנו את הכיסוי המינימלי של DA: הפונקציה שהדלגלג A צריך בכניסתו. השורות של הקוד 11 הן Don't Care.`,
     puzzle: { type: 'kmap', nVars: 3, minterms: det101[0].minterms, dontCares: det101[0].dontCares },
     hints: [
       { text: 'ב-DA יש 1 אחד בלבד: מצב S1 והכניסה 0. מצאו אותו על המפה.' },
@@ -123,10 +136,10 @@ export const stage8Rooms: Room[] = [
   },
   {
     id: 'sw-8-r9', title: 'שישה מצבים, שלוש קבוצות',
-    intro: 'בדיאגרמה שישה מצבים. חלקו אותם לקבוצות של מצבים שקולים. מצבים שקולים נותנים אותה יציאה בכל כניסה, והמצבים הבאים שלהם שייכים לאותן קבוצות.',
-    puzzle: { type: 'state-reduce', show: 'diagram', machine: SIX3 },
+    intro: 'בטבלה שישה מצבים. חלקו אותם לקבוצות של מצבים שקולים. מצבים שקולים נותנים אותה יציאה בכל כניסה, והמצבים הבאים שלהם שייכים לאותן קבוצות.',
+    puzzle: { type: 'state-reduce', show: 'table', machine: SIX3 },
     hints: [
-      { text: 'בדלו קודם לפי היציאה Z: מצבים שיצאתם שונה לא יכולים להיות באותה קבוצה.' },
+      { text: 'הפרידו קודם לפי היציאה Z: מצבים שהיציאה שלהם שונה לא יכולים להיות באותה קבוצה.' },
       { text: 'אחרי החלוקה לפי היציאה, פצלו קבוצה אם שני חבריה עוברים לקבוצות שונות באותה כניסה.' },
     ],
   },
@@ -137,6 +150,15 @@ export const stage8Rooms: Room[] = [
     hints: [
       { text: `n דלגלגים מקודדים עד ${ltr('2^n')} מצבים. מצאו את המספר הקטן ביותר שמספיק ל-11 מצבים.` },
       { text: `${ltr('2^3 = 8')} קטן מ-11, ו-${ltr('2^4 = 16')} מספיק. עכשיו עשו את אותו חישוב ל-4 מצבים.` },
+    ],
+  },
+  {
+    id: 'sw-8-r11', title: 'מונה ושער XOR',
+    intro: `מונה מודולו 4 עם הפעלה ${ltr('X')}, בדלגלגי T, ובקצהו רכיב צירופי: שער XOR על שני הביטים, כך ש-${ltr('Z = A ⊕ B')}, כלומר Z שווה 1 כשהספירה היא 1 או 2. הדלגלגים והשער הם מערכת אחת: הדלגלגים קובעים את המצב הבא, והשער קובע את היציאה מהמצב. כתבו את ${ltr('TA')}, ${ltr('TB')} ואת Z בצורת SOP מינימלית.`,
+    puzzle: { type: 'fsm-equations', show: 'table', machine: CNT4X, ff: 'T' },
+    hints: [
+      { text: `המצב הבא של המונה לא תלוי בשער ה-XOR: הוא תלוי רק בדלגלגים ובכניסה ${ltr('X')}.` },
+      { text: `Z היא פונקציה של A ו-B בלבד. כתבו אותה בצורת SOP: ${ltr("A'B + AB'")}, אחרי שמצאתם באילו שורות היא 1.` },
     ],
   },
 ]
