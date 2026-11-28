@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import { expectStageValid } from './stageTestUtils'
 import { expectFullLesson, expectLessonsValid } from './lessonTestUtils'
-import { CNT4, CNT4X, DET00, DET010, DET101, DET11, FIVE3, MOD3, PAR4, SIX3, TOG1, ffCount } from '../../src/content/switching/stage8-rooms'
-import { designFunctions, minLiterals, tableOf, varsOf } from '../../src/ui/lab/seqLogic'
+import { CNT4, CNT4X, DET00, DET01, DET010, DET101, DET11, DOWN4, MOD3X, SIX4, FIVE3, MOD3, PAR4, SIX3, TOG1, ffCount } from '../../src/content/switching/stage8-rooms'
+import { formatSOP, minimizeSOP } from '../../src/logic/qm'
+import { askedRows, designFunctions, minLiterals, tableOf, varsOf } from '../../src/ui/lab/seqLogic'
 import { reduceStates, canUseSingleFlipFlop } from '../../src/logic/fsm'
 import { nextState } from '../../src/logic/sequential'
 import type { Claim, Mcq } from '../../src/content/types'
@@ -58,6 +59,8 @@ describe('stage 8: answers re-derived by hand', () => {
   it('detector tables (rows A,B..X: state, input, next, out)', () => {
     // "11": S1 means the last input was 1; Z only in S1 with X=1
     expect(rows(DET11)).toEqual([[0, 0, 0, 0], [0, 1, 1, 0], [1, 0, 0, 0], [1, 1, 1, 1]])
+    // "01": S1 = the last input was 0; Z in S1 with X=1
+    expect(rows(DET01)).toEqual([[0, 0, 1, 0], [0, 1, 0, 0], [1, 0, 1, 0], [1, 1, 0, 1]])
     // "00": S1 means the last input was 0; Z in S1 with X=0
     expect(rows(DET00)).toEqual([[0, 0, 1, 0], [0, 1, 0, 0], [1, 0, 1, 1], [1, 1, 0, 0]])
     // "010" with overlap: S0 -0-> S1, -1-> S0; S1 -0-> S1, -1-> S2; S2 -0-> S1 with Z (the 0 starts a new 010), -1-> S0
@@ -88,6 +91,15 @@ describe('stage 8: answers re-derived by hand', () => {
     expect(fns(CNT4X, 'T')).toEqual([['TA', [3, 7], []], ['TB', [1, 3, 5, 7], []], ['Z', [2, 3, 4, 5], []]])
     expect(lit(CNT4X, 'T')).toBe(2 + 1 + 4)
     expect(mcqText('sw-8-c20')).toBe("A'B + AB'")
+  })
+  it('down-counter (r7) and the mod-3 counter with an output gate (r11), T covers by hand', () => {
+    // down-counter, X=1 rows 001 (00->11), 011 (01->00), 101 (10->01), 111 (11->10): A flips in 001 and 101, B flips in all four; Z in S0
+    expect(fns(DOWN4, 'T')).toEqual([['TA', [1, 5], []], ['TB', [1, 3, 5, 7], []], ['Z', [0, 1], []]])
+    expect(lit(DOWN4, 'T')).toBe(2 + 1 + 2) // TA = B'X, TB = X, Z = A'B'
+    // mod-3 with a gate: 001 (00->01) B flips; 011 (01->10) A and B flip; 101 (10->00) A flips; 110,111 unused; Z in S1,S2 (rows 2-5)
+    expect(fns(MOD3X, 'T')).toEqual([['TA', [3, 5], [6, 7]], ['TB', [1, 3], [6, 7]], ['Z', [2, 3, 4, 5], [6, 7]]])
+    expect(lit(MOD3X, 'T')).toBe(4 + 2 + 2) // TA = BX + AX, TB = A'X, Z = A + B (code 11 is free)
+    expect(reduceStates(tableOf(SIX4))).toEqual([[0, 2], [1], [3, 4], [5]])
   })
   it('JK covers of the mod-3 counter by hand', () => {
     // rows 000 001 010 011 100 101; A: 0 0 0 1 1 0 (next A), B: 0 0 1 0 0 0 ... see derivation in the report
@@ -200,12 +212,33 @@ describe('stage 8: lessons', () => {
     expect(opt(l, 'one-ff')).toMatch(/^כן/)
     expect([q(l, 'q1'), q(l, 'q2'), q(l, 'q3'), q(l, 'q6')]).toEqual(['3', '3', '4', '1'])
   })
-  it('lessons do not give away the rooms: no lesson text states r5 or r6 equations for the 101 detector', () => {
-    const text = clean(JSON.stringify(lessons))
-    expect(text).not.toContain("DA = BX'")
-    expect(text).not.toContain('DB = X')
-    const pick = lessons[0].steps.find(s => s.id === 'map-da') as Extract<Step, { kind: 'widget' }>
-    expect(JSON.stringify(pick.config)).toContain('[3]') // the 010 map, not the 101 map (minterm 2)
+  it('lessons never state any room\'s full answer (rows, equation sets, partitions)', () => {
+    const strs = (v: unknown): string[] => typeof v === 'string' ? [v] : Array.isArray(v) ? v.flatMap(strs) : v && typeof v === 'object' ? Object.values(v).flatMap(strs) : []
+    const text = clean(strs(lessons).join('\n'))
+    const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const bin = (v: number, n: number) => v.toString(2).padStart(n, '0')
+    for (const room of stage.rooms) {
+      const p = room.puzzle
+      if (p.type === 'state-table') {
+        const t = tableOf(p.machine)
+        const all = askedRows(t, p.rows).map(r => `${bin(r.state, t.stateBits)} ${r.input} → ${bin(r.next!, t.stateBits)} ${r.out}`)
+        expect(all.every(x => text.includes(x)), `${room.id}: every row of its table appears in a lesson`).toBe(false)
+      } else if (p.type === 'fsm-equations') {
+        const t = tableOf(p.machine)
+        const vars = varsOf(t)
+        const eqs = designFunctions(t, p.ff ?? 'D').map(f => ({ f, text: `${f.name} = ${formatSOP(minimizeSOP(vars.length, f.minterms, f.dontCares), vars)}` }))
+        const found = (e: { text: string }) => new RegExp(esc(e.text) + "(?![A-Za-z'])").test(text)
+        expect(eqs.every(found), `${room.id}: the full equation set appears in a lesson`).toBe(false)
+        for (const e of eqs) if (e.f.kind === 'ff' && e.text.split('=')[1].replace(/[^A-Za-z]/g, '').length >= 2) expect(found(e), `${room.id}: ${e.text} appears in a lesson`).toBe(false)
+      } else if (p.type === 'state-reduce') {
+        const part = reduceStates(tableOf(p.machine))
+        const g = (grp: number[]) => `{${grp.map(x => `S${x}`).join(', ')}}`
+        for (const grp of part.filter(x => x.length > 1)) expect(text.includes(g(grp)), `${room.id}: group ${g(grp)} appears in a lesson`).toBe(false)
+      }
+    }
+    // and the practice step of lesson 1 uses the 010 machine, not the 101 machine of r4-r6
+    const pick = lessons[0].steps.find(x => x.id === 'map-da') as Extract<Step, { kind: 'widget' }>
+    expect(JSON.stringify(pick.config)).toContain('[3]')
   })
   it('no check depends on a stage-7 room, and l3 points back to stage 7', () => {
     const text = JSON.stringify(lessons)
