@@ -57,3 +57,43 @@ describe('ClockScope: predict goals', () => {
     expect(cs.isGoalMet(s, { kind: 'predict-at', cols: [2] }, c)).toBe(true)
   })
 })
+
+describe('LatchToy drawing: every drawn gate obeys its gate function and agrees with Q and Q\'', () => {
+  const configs: lt.LatchToyConfig[] = [
+    { kind: 'SR-NOR' }, { kind: 'SR-NOR', enable: true }, { kind: 'SR-NAND' }, { kind: 'SR-NAND', enable: true }, { kind: 'D' }, { kind: 'JK' },
+  ]
+  const fn = (k: 'NOR' | 'NAND', x: Bit, y: Bit): Bit => (k === 'NOR' ? (x | y) ^ 1 : (x & y) ^ 1) as Bit
+  for (const c of configs) {
+    it(`${c.kind}${c.enable ? '+E' : ''}: all reachable states`, () => {
+      const seen = new Set<string>()
+      let checked = 0
+      const visit = (s: lt.LatchToyState) => {
+        const key = JSON.stringify([s.inputs, s.q, s.qn, s.indeterminate ?? false])
+        if (seen.has(key)) return
+        seen.add(key)
+        if (!s.indeterminate && !lt.isRacing(c, s.inputs)) {
+          const d = lt.drawn(c, s)
+          for (const g of [d.top, d.bottom]) if (g) {
+            const all = g.inputs.every(x => x.v === 1) ? 1 : 0
+            expect(g.out).toBe(g.kind === 'NAND' ? all ^ 1 : all)
+          }
+          expect(fn(d.core, d.a, s.qn), key).toBe(s.q) // the top gate outputs Q
+          expect(fn(d.core, d.b, s.q), key).toBe(s.qn) // the bottom gate outputs Q'
+          checked++
+        }
+        for (const nm of lt.inputNames(c)) visit(lt.setInput(s, c, nm, (s.inputs[nm] ^ 1) as Bit))
+      }
+      for (const q0 of [0, 1] as Bit[]) visit(lt.initial({ ...c, q0 }))
+      expect(checked).toBeGreaterThan(3)
+    })
+  }
+  it('NOR latches feed R, K and D′ into the gate that outputs Q, and S, J, D into the Q’ gate (as in the room schematics)', () => {
+    const srcs = (c: lt.LatchToyConfig) => { const d = lt.drawn(c, lt.initial(c)); return [d.top?.inputs.map(i => i.src), d.bottom?.inputs.map(i => i.src)] }
+    expect(srcs({ kind: 'SR-NOR', enable: true })).toEqual([['R', 'E'], ['S', 'E']])
+    expect(srcs({ kind: 'D' })).toEqual([['~D', 'E'], ['D', 'E']])
+    expect(srcs({ kind: 'JK' })).toEqual([['Q', 'K', 'E'], ['J', 'E', 'Qn']])
+    expect(srcs({ kind: 'SR-NAND', enable: true })).toEqual([['S', 'E'], ['R', 'E']])
+    const p = lt.drawn({ kind: 'SR-NOR' }, lt.setInput(lt.initial({ kind: 'SR-NOR' }), { kind: 'SR-NOR' }, 'S', 1))
+    expect([p.a, p.b]).toEqual([0, 1])
+  })
+})

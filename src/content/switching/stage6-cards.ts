@@ -70,7 +70,7 @@ export const stage6Cards: Card[] = [
     ],
     correctReason: 0,
     examReason: 'אחרי הצירוף האסור הערך הקודם אבד, והתוצאה לא מוגדרת.',
-    knowledge: `לכן ${ltr('S = R = 1')} אסור בנעילת NOR: בו ${ltr('Q = Q′ = 0')}, ובחזרה להחזקה שני השערים "מתחרים" והתוצאה אקראית.`,
+    knowledge: `לכן ${ltr('S = R = 1')} אסור בנעילת NOR: בו ${ltr("Q = Q' = 0")}, ובחזרה להחזקה שני השערים "מתחרים" והתוצאה אקראית.`,
     source: ASYNC,
   }),
   claim('sw-6-c4', {
@@ -254,7 +254,7 @@ export const stage6Cards: Card[] = [
   }),
   mcq('sw-6-c19', {
     text: 'איזה צירוף כניסות אסור בנעילת SR משני שערי NOR?',
-    options: [ltr('S = 0, R = 0'), ltr('S = 1, R = 0'), ltr('S = 0, R = 1'), ltr('S = 1, R = 1'), ltr("S' = 0, R' = 0"), 'אין צירוף אסור'],
+    options: [ltr('S = 0, R = 0'), ltr('S = 1, R = 0'), ltr('S = 0, R = 1'), ltr('S = 1, R = 1'), `${ltr('S = 1, R = 1')} רק כש-Q הוא 1`, 'אין צירוף אסור'],
     correct: 3,
     knowledge: `ב-NOR הצירוף ${ltr('S = R = 1')} מוריד את שתי היציאות ל-0. ב-NAND האסור הוא ${ltr("S' = R' = 0")}.`,
     source: ASYNC,

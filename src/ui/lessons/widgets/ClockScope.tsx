@@ -32,7 +32,7 @@ export function ClockScope({ config, onState, goal }: WidgetProps<ClockScopeConf
   const truth = useMemo(() => qOf(config), [config])
   const cmp = useMemo(() => (config.compare ? qOf(config, config.compare) : null), [config])
   const names = Object.keys(config.inputs)
-  const edge = !config.kind.startsWith('latch')
+  const edge = !config.kind.startsWith('latch') || (config.compare !== undefined && !config.compare.startsWith('latch'))
   const predicting = !config.showQ
   const rows: Array<{ label: string; v: readonly Bit[] }> = [
     { label: 'CLK', v: config.clk },
@@ -60,7 +60,7 @@ export function ClockScope({ config, onState, goal }: WidgetProps<ClockScopeConf
     <div className="cs" data-testid="clock-scope" data-cursor={c}>
       <div className="cs-scroll" dir="ltr" tabIndex={0} onKeyDown={key} aria-label="צורות גל. חצים ימינה ושמאלה מזיזים את הסמן">
         <svg className="cs-svg" width={W} height={H + 22} viewBox={`0 0 ${W} ${H + 22}`} role="img" aria-label="צורות גל של שעון, כניסות ו-Q">
-          {config.clk.map((v, i) => v === 1 && !edge && <rect key={`g${i}`} className="cs-open" x={LBL + i * CW} y={0} width={CW} height={H} />)}
+          {config.clk.map((v, i) => v === 1 && config.kind.startsWith('latch') && <rect key={`g${i}`} className="cs-open" x={LBL + i * CW} y={0} width={CW} height={H} />)}
           {Array.from({ length: n + 1 }, (_, i) => <line key={`l${i}`} className="cs-grid" x1={LBL + i * CW} y1={0} x2={LBL + i * CW} y2={H} />)}
           <rect className="cs-cursor" x={LBL + c * CW} y={0} width={CW} height={H} />
           {rows.map((r, ri) => (
@@ -96,7 +96,7 @@ export function ClockScope({ config, onState, goal }: WidgetProps<ClockScopeConf
         <span className="cs-read mono" dir="ltr" data-testid="cs-read">{readout.join('  ')}</span>
         <button type="button" className="btn" onClick={() => setSt(moveCursor(st, config, c + 1))} aria-label="עמודה הבאה" data-testid="cs-next">←</button>
       </div>
-      {predicting && <p className="cs-hint">לחצו על תא מתחת לגרף כדי לנחש את Q: ריק, אחר כך 0, ואחר כך 1, וחוזר חלילה.{goal?.kind === 'predict-at' ? ' שימו לב לעמודות שלפני הסוף.' : ''}</p>}
+      {predicting && <p className="cs-hint">לחצו על תא מתחת לגרף כדי לנחש את Q: הלחיצה הראשונה נותנת 0, ובכל לחיצה נוספת הערך מתחלף בין 0 ל-1.{goal?.kind === 'predict-at' ? ' שימו לב לעמודות שלפני הסוף.' : ''}</p>}
     </div>
   )
 }

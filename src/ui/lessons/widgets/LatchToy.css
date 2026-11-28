@@ -23,3 +23,4 @@
 .lt-status.warn { color: var(--amber); }
 .lt-note { margin: 0; max-width: 46ch; color: var(--muted); font-size: .9rem; text-align: center; }
 @media (prefers-reduced-motion: reduce) { .lt * { transition: none !important; animation: none !important; } }
+.lt-not { fill: var(--surface-hi); stroke: var(--text); stroke-width: 2; }

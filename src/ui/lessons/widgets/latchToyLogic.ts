@@ -135,3 +135,39 @@ export function isGoalMet(s: LatchToyState, g: LatchToyGoal, c: LatchToyConfig):
     default: return false
   }
 }
+
+/** One gate in front of the cross-coupled pair, with the value on each of its inputs. */
+export interface DrawnGate { kind: 'AND' | 'NAND'; inputs: Array<{ src: string; v: Bit }>; out: Bit }
+/**
+ * What LatchToy draws, computed from the state (the component and its tests share it).
+ * The core is a pair of cross-coupled gates: the TOP gate outputs Q and takes `a`, the BOTTOM gate outputs Q' and takes `b`.
+ * - NOR core: a = the reset side (R, K, or D'·E), b = the set side (S, J, or D·E). Q = NOR(a, Q'), Q' = NOR(b, Q).
+ * - NAND core: a = the S' side, b = the R' side. Q = NAND(a, Q'), Q' = NAND(b, Q).
+ * `top` and `bottom` are the gates in front of a and b (absent for the plain SR latches, where a and b are the switches).
+ * Sources: S, R, D, J, K, E, '~D' (D through an inverter), Q, Qn.
+ */
+export function drawn(c: LatchToyConfig, s: LatchToyState): { core: 'NOR' | 'NAND'; a: Bit; b: Bit; top?: DrawnGate; bottom?: DrawnGate } {
+  const i = s.inputs
+  const val = (src: string): Bit => (src === '~D' ? ((i.D ^ 1) as Bit) : src === 'Q' ? s.q : src === 'Qn' ? s.qn : i[src])
+  const gate = (kind: 'AND' | 'NAND', srcs: string[]): DrawnGate => {
+    const inputs = srcs.map(src => ({ src, v: val(src) }))
+    const all = inputs.every(x => x.v === 1) ? 1 : 0
+    return { kind, inputs, out: (kind === 'NAND' ? all ^ 1 : all) as Bit }
+  }
+  if (c.kind === 'SR-NAND') {
+    if (!hasEnable(c)) return { core: 'NAND', a: i.S, b: i.R }
+    const top = gate('NAND', ['S', 'E']), bottom = gate('NAND', ['R', 'E'])
+    return { core: 'NAND', a: top.out, b: bottom.out, top, bottom }
+  }
+  if (c.kind === 'SR-NOR') {
+    if (!hasEnable(c)) return { core: 'NOR', a: i.R, b: i.S }
+    const top = gate('AND', ['R', 'E']), bottom = gate('AND', ['S', 'E'])
+    return { core: 'NOR', a: top.out, b: bottom.out, top, bottom }
+  }
+  if (c.kind === 'D') {
+    const top = gate('AND', ['~D', 'E']), bottom = gate('AND', ['D', 'E'])
+    return { core: 'NOR', a: top.out, b: bottom.out, top, bottom }
+  }
+  const top = gate('AND', ['Q', 'K', 'E']), bottom = gate('AND', ['J', 'E', 'Qn'])
+  return { core: 'NOR', a: top.out, b: bottom.out, top, bottom }
+}

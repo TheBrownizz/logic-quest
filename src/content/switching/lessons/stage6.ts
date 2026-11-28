@@ -26,7 +26,7 @@ const latchQ = simulateWave('latch-D', CLK, { D }, 0)
 const ffQ = simulateWave('ff-D', CLK, { D }, 0)
 const ffD2 = simulateWave('ff-D', CLK2, { D: D2 }, 0)
 const ffJK = simulateWave('ff-JK', CLK2, { J, K }, 0)
-/** The column where the latch and the flip-flop first disagree (the first column where D = 1 while CLK = 1 and no edge has sampled it). */
+/** The column where the latch and the flip-flop first disagree (the first column where Q of the latch and of the flip-flop disagree). */
 const firstDiff = latchQ.findIndex((v, i) => v !== ffQ[i])
 
 /** Q after n rising edges with T = 1 each time, from Q = 0. */
@@ -201,7 +201,7 @@ const l2: Lesson = {
     },
     {
       id: 'jk-explain', kind: 'explain',
-      text: `ב-JK כניסות J ו-K, ו-${ltr('J = K = 1')} אמור להפוך את Q. אבל בנעילה רגישת רמה, כש-E פתוח, היציאה החדשה חוזרת במשוב ומפעילה היפוך נוסף, וחוזר חלילה. Q מתנדנד ואי אפשר לדעת על מה ייעצר.`,
+      text: `נעילת JK היא נעילת NOR עם שני שערי AND בעלי שלוש כניסות. J מציב ו-K מאפס: ${ltr('J = 1, K = 0')} מציב 1, ${ltr('J = 0, K = 1')} מאפס, ו-00 מחזיק. Q חוזר אל השער של K, ו-${Qn} אל השער של J. ב-${ltr('J = K = 1')} אמור להיות היפוך, אבל כש-E פתוח כל היפוך חוזר במשוב ומפעיל היפוך נוסף: Q מתנדנד.`,
     },
     widgetStep({
       id: 'jk-latch', widget: 'LatchToy',
