@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import type { Bit } from '../../logic/boolean'
 import type { Circuit, GateKind, Node, Wire } from '../../logic/circuit'
 import { liveValues, nextNodeId, type Chips } from './labLogic'
@@ -34,6 +34,7 @@ const inName = (n: Node) => n.label ?? n.id
 export function CircuitEditor(p: CircuitEditorProps) {
   const { value, chips, readOnly } = p
   const svgRef = useRef<SVGSVGElement>(null)
+  const gridId = `grid${useId().replace(/[^A-Za-z0-9_-]/g, '')}` // one pattern per editor (url(#…) needs a plain id)
   const [own, setOwn] = useState<Record<string, Bit>>({})
   const [sel, setSel] = useState<Sel>(null)
   const [pending, setPending] = useState<PinRef | null>(null)
@@ -200,11 +201,11 @@ export function CircuitEditor(p: CircuitEditorProps) {
           onDrop={e => { e.preventDefault(); const g = e.dataTransfer.getData('text/x-gate'); if (g) add(g, toSvg(e)) }}
         >
           <defs>
-            <pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse">
+            <pattern id={gridId} width="30" height="30" patternUnits="userSpaceOnUse">
               <circle cx="1" cy="1" r="1" className="grid-dot" />
             </pattern>
           </defs>
-          <rect width={W} height={H} fill="url(#grid)" />
+          <rect width={W} height={H} fill={`url(#${gridId})`} />
 
           <g className="wires">
             {value.wires.map((w, i) => {

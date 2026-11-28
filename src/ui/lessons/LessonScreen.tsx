@@ -173,7 +173,7 @@ function Player({ lesson, world, stage, stepId }: { lesson: Lesson; world: World
       ) : (
         <>
           <div className={`lesson-step kind-${step.kind}`} key={step.id} data-testid="lesson-step" data-step={step.id} data-kind={step.kind}>
-            <StepView step={step} completed={s.completed[i]} onComplete={complete} reducedMotion={reducedMotion} autofill={autofill} world={world} />
+            <StepView step={step} completed={s.completed[i]} onComplete={complete} reducedMotion={reducedMotion} autofill={autofill} world={world} lessonId={lesson.id} />
             {last && wayOn}
           </div>
           <nav className="lesson-nav" aria-label="ניווט בשיעור">

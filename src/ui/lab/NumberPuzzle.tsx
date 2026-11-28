@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import type { LabPuzzle } from '../../content/types'
 import type { RoomResult } from '../../game/progress'
 import { Prose } from '../Prose'
@@ -9,6 +9,7 @@ type NumberPz = Extract<LabPuzzle, { type: 'number' }>
 
 export function NumberPuzzle({ host, puzzle }: { host: PuzzleHost; puzzle: NumberPz }) {
   const { solve, helped, markHelped, onRestart } = host
+  const uid = useId() // unique ids when several puzzles are mounted (the exam's tabs)
   const [answer, setAnswer] = useState('')
   const [wrong, setWrong] = useState(0)
   const [lastWrong, setLastWrong] = useState(false)
@@ -34,9 +35,9 @@ export function NumberPuzzle({ host, puzzle }: { host: PuzzleHost; puzzle: Numbe
   return (
     <div className="lab-body">
       <form className="num-q" onSubmit={submit}>
-        <Prose as="label" htmlFor="num" className="num-prompt" text={puzzle.prompt} />
+        <Prose as="label" htmlFor={`${uid}num`} className="num-prompt" text={puzzle.prompt} />
         <div className="num-row">
-          <input id="num" data-testid="number-input" className="mono num-input" dir="ltr" autoComplete="off" spellCheck={false}
+          <input id={`${uid}num`} data-testid="number-input" className="mono num-input" dir="ltr" autoComplete="off" spellCheck={false}
             value={answer} disabled={!!done} placeholder="…"
             onChange={e => { setAnswer(e.target.value); setLastWrong(false) }} />
           {!exam && <button type="submit" className="btn primary" disabled={!!done}>בדוק</button>}

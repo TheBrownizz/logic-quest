@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useId, useMemo, useState, type FormEvent } from 'react'
 import type { LabPuzzle, World } from '../../content/types'
 import type { RoomResult } from '../../game/progress'
 import { stars } from '../../game/rules'
@@ -22,6 +22,7 @@ export function DelayPuzzle({ host, puzzle, world }: { host: PuzzleHost; puzzle:
   const at = circuit.nodes.find(n => n.id === puzzle.askAt)
   const label = at?.label ?? puzzle.askAt
 
+  const uid = useId() // unique ids when several puzzles are mounted (the exam's tabs)
   const [answer, setAnswer] = useState('')
   const [done, setDone] = useState<{ correct: boolean; result?: RoomResult } | null>(null)
   const [celebrate, setCelebrate] = useState(0)
@@ -77,9 +78,9 @@ export function DelayPuzzle({ host, puzzle, world }: { host: PuzzleHost; puzzle:
       <CircuitEditor value={circuit} chips={chips} readOnly above={delays} below={analysis?.below}
         highlightPath={analysis?.path} celebrate={celebrate} />
       <form className="delay-q" onSubmit={submit}>
-        <label htmlFor="tpd">מה ה-TPD בנקודה {label}?</label>
+        <label htmlFor={`${uid}tpd`}>מה ה-TPD בנקודה {label}?</label>
         <span className="tpd-field" dir="ltr">
-          <input id="tpd" type="number" inputMode="decimal" step="any" className="mono" value={answer}
+          <input id={`${uid}tpd`} type="number" inputMode="decimal" step="any" className="mono" value={answer}
             onChange={e => setAnswer(e.target.value)} disabled={!!done} />
           <span className="mono muted">ns</span>
         </span>

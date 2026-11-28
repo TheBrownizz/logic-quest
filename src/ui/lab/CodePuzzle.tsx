@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import type { LabPuzzle } from '../../content/types'
 import type { RoomResult } from '../../game/progress'
 import { ExamSaveNote, HostHints, RestartButton, canReveal, SolvedVerdict, WRONG_TEXT, revealNote, useExamGrade, type PuzzleHost } from './roomParts'
@@ -9,6 +9,7 @@ type CodePz = Extract<LabPuzzle, { type: 'code' }>
 
 export function CodePuzzle({ host, puzzle }: { host: PuzzleHost; puzzle: CodePz }) {
   const { solve, helped, markHelped, onRestart } = host
+  const uid = useId() // unique ids when several puzzles are mounted (the exam's tabs)
   const [given, setGiven] = useState<string[]>(() => puzzle.inputs.map(() => ''))
   const [marks, setMarks] = useState<boolean[] | null>(null)
   const [wrong, setWrong] = useState(0)
@@ -41,9 +42,9 @@ export function CodePuzzle({ host, puzzle }: { host: PuzzleHost; puzzle: CodePz 
           const mark = marks?.[i]
           return (
             <div key={i} className="code-row">
-              <label htmlFor={`code-${i}`} className="mono code-in" dir="ltr">{inp}</label>
+              <label htmlFor={`${uid}code-${i}`} className="mono code-in" dir="ltr">{inp}</label>
               <span className="muted" aria-hidden>←</span>
-              <input id={`code-${i}`} data-testid={`code-input-${i}`} dir="ltr" autoComplete="off" spellCheck={false}
+              <input id={`${uid}code-${i}`} data-testid={`code-input-${i}`} dir="ltr" autoComplete="off" spellCheck={false}
                 className={`mono num-input ${exam ? '' : mark === true ? 'ok' : mark === false ? 'err' : ''}`}
                 value={given[i]} disabled={!!done} onChange={e => set(i, e.target.value)} />
               {revealed && !done && <span className="mono code-ans" data-testid={`revealed-${i}`}>{puzzle.encode(inp)}</span>}

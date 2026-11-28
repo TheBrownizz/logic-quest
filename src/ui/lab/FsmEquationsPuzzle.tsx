@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useId, useMemo, useState, type FormEvent } from 'react'
 import type { LabPuzzle } from '../../content/types'
 import type { RoomResult } from '../../game/progress'
 import { envOf } from '../../logic/expr'
@@ -22,6 +22,7 @@ export function FsmEquationsPuzzle({ host, puzzle }: { host: PuzzleHost; puzzle:
   const table = useMemo(() => tableOf(puzzle.machine), [puzzle.machine])
   const vars = useMemo(() => varsOf(table), [table])
   const fns = useMemo(() => designFunctions(table, ff), [table, ff])
+  const uid = useId() // unique ids when several puzzles are mounted (the exam's tabs)
   const [answers, setAnswers] = useState<Record<string, string>>(() => Object.fromEntries(fns.map(f => [f.name, ''])))
   const [res, setRes] = useState<EquationsCheck | null>(null)
   const [wrong, setWrong] = useState(0)
@@ -64,8 +65,8 @@ export function FsmEquationsPuzzle({ host, puzzle }: { host: PuzzleHost; puzzle:
           const st = res?.results[f.name]
           return (
             <div key={f.name} className="seq-eq-row">
-              <label htmlFor={`eq-${f.name}`} className="mono seq-eq-name" dir="ltr">{f.name} =</label>
-              <input id={`eq-${f.name}`} data-testid={`eq-${f.name}`} dir="ltr" autoComplete="off" spellCheck={false}
+              <label htmlFor={`${uid}eq-${f.name}`} className="mono seq-eq-name" dir="ltr">{f.name} =</label>
+              <input id={`${uid}eq-${f.name}`} data-testid={`eq-${f.name}`} dir="ltr" autoComplete="off" spellCheck={false}
                 className={`mono num-input seq-eq-input ${st?.status === 'ok' ? 'ok' : st ? 'err' : ''}`}
                 value={answers[f.name]} disabled={!!done} onChange={e => set(f.name, e.target.value)} />
               {!exam && <button type="button" className={`btn ghost${map === f.name ? ' on' : ''}`} aria-pressed={map === f.name}

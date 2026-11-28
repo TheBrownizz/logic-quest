@@ -10,4 +10,6 @@ export interface StepProps<K extends Step['kind']> {
   /** `?autofill=1` (tests, demos): widget goals and `try` puzzles count as done on arrival. */
   autofill: boolean
   world: World
+  /** The lesson's id (seeds per-step shuffles, so a reload shows the same order). */
+  lessonId?: string
 }

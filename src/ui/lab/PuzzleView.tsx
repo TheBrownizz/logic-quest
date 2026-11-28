@@ -27,6 +27,6 @@ export function PuzzleView({ host, puzzle, world, room }: { host: PuzzleHost; pu
     case 'fsm-equations': return <FsmEquationsPuzzle host={host} puzzle={puzzle} />
     case 'waveform': return <WaveformPuzzle host={host} puzzle={puzzle} />
     case 'state-reduce': return <StateReducePuzzle host={host} puzzle={puzzle} />
-    case 'identify': return <IdentifyPuzzle host={host} puzzle={puzzle} />
+    case 'identify': return <IdentifyPuzzle host={host} puzzle={puzzle} seedKey={room?.id} />
   }
 }
