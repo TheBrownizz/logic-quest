@@ -1,9 +1,10 @@
 import type { Card } from '../types'
-import { simulateMachine } from './stage7-sim'
 import { cardsFor, ltr } from './helpers'
 import { syl } from './syllabus'
-import { FIVE, FOUR, MEALY01, SIX, classCount, minFlipFlops } from './stage7-rooms'
+import { simulateMachine, FIVE, FOUR, MEALY01, SIX, classCount, minFlipFlops } from './stage7-rooms'
 import { tableOf } from '../../ui/lab/seqLogic'
+import { isMoore } from '../../logic/fsm'
+import { PARITY } from './stage7-rooms'
 
 const { claim, mcq } = cardsFor('sw-7-fsm')
 const SEQ = syl(9)
@@ -76,7 +77,7 @@ export const stage7Cards: Card[] = [
     ],
     correctReason: 0,
     examReason: 'שני משתני מצב נותנים 4 מצבים, ושתי כניסות נותנות 4 צירופים: 16 שורות.',
-    knowledge: `שורה לכל זוג של מצב וצירוף כניסות: ${ltr('2^(משתני מצב + כניסות)')}.`,
+    knowledge: `שורה לכל זוג של מצב וצירוף כניסות: ${ltr('2^(n+k)')}, כש-n משתני מצב ו-k כניסות.`,
     source: SEQ,
   }),
   claim('sw-7-c5', {
@@ -127,7 +128,7 @@ export const stage7Cards: Card[] = [
       'ב-Mealy אין יציאות בדיאגרמה, ורק הטבלה מראה אותן',
     ],
     correctReason: 0,
-    examReason: 'יציאה שתלויה בכניסה נכתבת על החץ, בצורה x/z.',
+    examReason: `יציאה שתלויה בכניסה נכתבת על החץ, בצורה ${ltr('x/z')}.`,
     knowledge: 'Moore: היציאה בעיגול. Mealy: על החץ, בפורמט כניסה/יציאה.',
     source: SEQ,
   }),
@@ -190,7 +191,7 @@ export const stage7Cards: Card[] = [
     source: SIMPLIFY,
   }),
   mcq('sw-7-c15', {
-    text: 'לאיזה סוג מכונה שייכת דיאגרמה שבה כל חץ נושא תווית מהצורה x/z, ומה היא אומרת?',
+    text: `לאיזה סוג מכונה שייכת דיאגרמה שבה כל חץ נושא תווית מהצורה ${ltr('x/z')}, ומה היא אומרת?`,
     options: [
       'Mealy: הכניסה x והיציאה z באותו מעבר',
       'Moore: הכניסה x והיציאה z של המצב שאליו הולכים',
@@ -205,7 +206,7 @@ export const stage7Cards: Card[] = [
   }),
   mcq('sw-7-c16', {
     text: `במכונת Mealy שבה ${ltr('Z = 1')} כשנקלט 1 מיד אחרי 0 (מצב S0 בהתחלה), מה רצף היציאות לכניסות ${ltr('0, 1, 1, 0, 1')}?`,
-    options: m5o, correct: at(m5o, simulateMachine(MEALY01, [0, 1, 1, 0, 1]).outs.join('')),
+    options: m5o, correct: at(m5o, simulateMachine(MEALY01, [0, 1, 1, 0, 1], 'mealy').outs.join('')),
     knowledge: 'S1 הוא "הכניסה האחרונה הייתה 0". היציאה 1 מתקבלת רק במעבר מ-S1 עם כניסה 1.',
     source: SEQ,
   }),
@@ -217,12 +218,26 @@ export const stage7Cards: Card[] = [
   }),
   mcq('sw-7-c18', {
     text: 'חמישה מצבים מקודדים בשלושה ביטים. כמה מקודי המצב נשארים בלי שימוש?',
-    options: m7o, correct: at(m7o, 2 ** 3 - classCountUsed()),
+    options: m7o, correct: at(m7o, 2 ** 3 - usedStateCount()),
     knowledge: `${ltr('2^3 = 8')} קודים, 5 בשימוש: 3 קודים פנויים, ועבורם משתמשים ב-don’t care.`,
+    source: SEQ,
+  }),
+  mcq('sw-7-c19', {
+    text: `בטבלת מצבים יש שני מצבים. בכל אחד מהם שתי השורות נותנות אותה יציאה: ${ltr('Z = 0')} בשתי שורות המצב S0, ו-${ltr('Z = 1')} בשתי שורות המצב S1. איזו מכונה זו?`,
+    options: [
+      'Moore, כי היציאה זהה בכל השורות של אותו מצב',
+      'Mealy, כי לכל שורה יש יציאה',
+      'Mealy, כי יש שני מצבים',
+      'Moore, כי יש רק כניסה אחת',
+      'אי אפשר לדעת בלי הדיאגרמה',
+      'אף אחת, כי היציאה חייבת להשתנות עם הכניסה',
+    ],
+    correct: isMoore(tableOf(PARITY)) ? 0 : 1,
+    knowledge: 'בודקים כל מצב: אם כל שורותיו נותנות אותה יציאה לכל המצבים, זו Moore. אחרת, יציאה שמשתנה עם הכניסה היא Mealy.',
     source: SEQ,
   }),
 ]
 
-function classCountUsed(): number {
+function usedStateCount(): number {
   return new Set(tableOf(FIVE).rows.filter(r => r.next !== null).map(r => r.state)).size
 }

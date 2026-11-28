@@ -35,14 +35,14 @@ export function StateWalker({ config, onState }: WidgetProps<StateWalkerConfig, 
       <div className="sw-controls" role="group" aria-label={`הזנת כניסה ${inName}`}>
         <span className="sw-lab">{inName} =</span>
         {Array.from({ length: nIn }, (_, x) => (
-          <button key={x} type="button" className="btn sw-in" data-testid={`sw-in-${x}`} onClick={() => setS(step(s, config, x))}>
+          <button key={x} type="button" className="btn sw-in" data-testid={`sw-in-${x}`} aria-label={`כניסה ${inName} שווה ${inputLabel(x)}`} onClick={() => setS(step(s, config, x))}>
             {inputLabel(x)}
           </button>
         ))}
-        <button type="button" className="btn ghost sw-reset" data-testid="sw-reset" onClick={() => setS(initial(config))}>↺</button>
+        <button type="button" className="btn ghost sw-reset" data-testid="sw-reset" aria-label="איפוס: חזרה למצב ההתחלה" title="איפוס" onClick={() => setS(initial(config))}>↺</button>
       </div>
-      <div className="sw-read">
-        <span>state: <b className="sw-now" data-testid="sw-state">S{s.state}</b></span>
+      <div className="sw-read" aria-live="polite" aria-atomic="true">
+        <span><bdi>מצב</bdi>: <b className="sw-now" data-testid="sw-state">S{s.state}</b></span>
         {nOut > 0 && (
           <span>{outName} = <b className="sw-out" data-testid="sw-out">{last ? bitsOf(last.out, nOut) : config.kind === 'moore' ? bitsOf(table.rows[s.state * nIn].out ?? 0, nOut) : '–'}</b></span>
         )}

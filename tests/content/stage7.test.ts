@@ -76,6 +76,7 @@ describe('stage 7: answers re-derived by hand', () => {
     expect(mcqText('sw-7-c16')).toBe('01001') // S0 0 S1 z0; 1 S0 z1; 1 S0 z0; 0 S1 z0; 1 S0 z1
     expect(mcqText('sw-7-c17')).toBe('2') // 3 classes
     expect(mcqText('sw-7-c18')).toBe('3') // 8 - 5
+    expect(mcqText('sw-7-c19')).toMatch(/^Moore, כי היציאה זהה/)
     expect(mcqText('sw-7-c15')).toMatch(/^Mealy: הכניסה x והיציאה z/)
     // claims: truth values
     const t = (id: string) => (card(id) as Claim).isTrue
@@ -103,7 +104,7 @@ describe('stage 7: answers re-derived by hand', () => {
     const q = (l: Lesson, id: string) => { const x = l.skipQuiz.find(s => s.id === id)!; return clean(x.options[x.correct]) }
     expect(q(l1, 'q3')).toBe('8')
     expect(q(l1, 'q6')).toBe('S0') // 1: S1, 0: S1, 1: S0
-    expect(q(l1, 'q7')).toBe('4')
+    expect(q(l1, 'q7')).toBe('2')
     expect(q(l2, 'q1')).toBe('3')
     expect(q(l2, 'q3')).toBe('0')
     expect(q(l2, 'q5')).toBe('3')

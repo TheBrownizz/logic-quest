@@ -37,6 +37,25 @@ export const SIX: MachineSpec = {
   out: [[0, 0], [1, 1], [0, 0], [0, 0], [1, 1], [0, 0], [0, 0], [0, 0]], used: [0, 1, 2, 3, 4, 5],
 }
 
+/**
+ * Runs the machine from state 0 on `inputs`. `states` are the states visited (starting with S0); `outs` has one
+ * output per step: Moore, the output of the state entered (the StateWalker convention); Mealy, the output of
+ * the arrow taken.
+ */
+export function simulateMachine(spec: MachineSpec, inputs: number[], kind: 'moore' | 'mealy'): { states: number[]; outs: number[] } {
+  const t = tableOf(spec)
+  const nIn = 1 << t.inputs.length
+  let s = 0
+  const states = [s], outs: number[] = []
+  for (const x of inputs) {
+    const row = t.rows[s * nIn + x]
+    outs.push(kind === 'moore' ? t.rows[row.next! * nIn].out! : row.out!)
+    s = row.next!
+    states.push(s)
+  }
+  return { states, outs }
+}
+
 /** The fewest flip-flops that can hold the states of the reduced machine: ceil(log2(number of classes)), at least 1. */
 export function minFlipFlops(m: MachineSpec): number {
   const k = reduceStates(tableOf(m)).length
