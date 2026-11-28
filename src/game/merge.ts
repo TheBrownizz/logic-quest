@@ -1,5 +1,5 @@
 import { gateCount, type Chip } from '../logic/circuit'
-import { emptySave, MAX_EXAM_ATTEMPTS, parseSave, type ExamAttempt, type ExamRecord, type LessonProgress, type RoomResult, type SaveData } from './progress'
+import { emptySave, parseSave, upsertAttempts, type LessonProgress, type RoomResult, type SaveData } from './progress'
 
 /** What a rule may need besides its own field: which side is newer (by savedAt), and whether they tie. */
 export interface MergeCtx { localNewer: boolean; tie: boolean }
@@ -32,28 +32,14 @@ export const MERGE_RULES: { [K in keyof SaveData]-?: (local: Req[K], remote: Req
   /** done is OR-ed; stepId from the save with the higher savedAt (a tie takes the larger stepId by string comparison) */
   lessons: (l, r, c) => mergeLessons(l, r, c),
   openStages: (l, r) => union(l, r),
-  /** attempts united by `at` (one per `at`), oldest first, the newest MAX_EXAM_ATTEMPTS kept */
-  exams: (l, r) => mergeExams(l, r),
+  /** attempts united by `at` (one per `at`, progress.betterAttempt), oldest first, the newest MAX_EXAM_ATTEMPTS kept */
+  exams: (l, r) => ({ attempts: upsertAttempts(l.attempts, r.attempts) }),
   savedAt: (l, r) => Math.max(l, r),
   /** a different generation wins wholesale before any rule runs (see mergeSaves); equal generations stay */
   resetGen: (l, r) => Math.max(l, r),
 }
 
 const union = (a: string[], b: string[]): string[] => [...new Set([...a, ...b])]
-
-/**
- * One attempt per `at` (the same exam finished on one device). If two sides somehow disagree on the same `at`,
- * the higher score wins, then the smaller JSON, so the result doesn't depend on the argument order.
- */
-function mergeExams(a: ExamRecord, b: ExamRecord): ExamRecord {
-  const byAt = new Map<number, ExamAttempt>()
-  for (const x of [...a.attempts, ...b.attempts]) {
-    const y = byAt.get(x.at)
-    if (!y || x.score > y.score || (x.score === y.score && JSON.stringify(x) < JSON.stringify(y))) byAt.set(x.at, x)
-  }
-  const attempts = [...byAt.values()].sort((p, q) => p.at - q.at).slice(-MAX_EXAM_ATTEMPTS)
-  return { attempts: attempts.map(x => ({ ...x, perTopic: [...x.perTopic] })) }
-}
 
 function mergeRooms(a: Record<string, RoomResult>, b: Record<string, RoomResult>): Record<string, RoomResult> {
   const out: Record<string, RoomResult> = {}

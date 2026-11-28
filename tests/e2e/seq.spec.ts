@@ -237,6 +237,32 @@ test.describe('the mock exam', () => {
     expect(exam.questions.some((q, i) => exam.reasonOrder[i][0] !== q.b.correctReason)).toBe(true)
   })
 
+  test('M7/M8: one-row bar at 400px, tabs tied to panels with arrow keys, lettered reasons', async ({ page }) => {
+    await page.setViewportSize({ width: 400, height: 800 })
+    await seed(page, allOpen())
+    await page.goto('/#/exam/full')
+    await page.getByTestId('exam-start').click()
+    const bar = page.locator('.exam-bar')
+    const box = (await bar.boundingBox())!
+    expect(box.height).toBeLessThan(70)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400)
+    const tab0 = page.getByTestId('exam-tab-0')
+    const panelId = await tab0.getAttribute('aria-controls')
+    expect(await page.getByTestId('exam-q-0').getAttribute('id')).toBe(panelId)
+    await expect(page.getByTestId('exam-q-0')).toHaveAttribute('aria-labelledby', (await tab0.getAttribute('id'))!)
+    await tab0.focus()
+    await page.keyboard.press('ArrowLeft') // RTL: left is the next tab
+    await expect(page.getByTestId('exam-tab-1')).toBeFocused()
+    await expect(page.getByTestId('exam-tab-1')).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByTestId('exam-q-1')).toBeVisible()
+    await page.keyboard.press('End')
+    await expect(page.getByTestId('exam-tab-3')).toBeFocused()
+    await page.keyboard.press('Home')
+    await expect(page.getByTestId('exam-tab-0')).toHaveAttribute('tabindex', '0')
+    await expect(page.getByTestId('exam-tab-1')).toHaveAttribute('tabindex', '-1')
+    await expect(page.getByTestId('exam-q-0').getByTestId('exam-reason').locator('.choice-n')).toHaveText(['א.', 'ב.', 'ג.'])
+  })
+
   test('a full exam submitted with every ב and ג right scores 60 and shows the per-topic breakdown', async ({ page }) => {
     await seed(page, allOpen())
     await page.goto('/#/exam/full')

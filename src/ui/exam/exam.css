@@ -34,6 +34,15 @@
 }
 .exam-tab small { color: var(--muted); }
 .exam-tab.on { border-color: var(--amber); box-shadow: 0 0 12px var(--amber-glow); }
+/* M7: below 600px the bar stays one row: the tabs scroll sideways, "שאלה" is dropped, the bar is slimmer. */
+@media (max-width: 600px) {
+  .exam-bar { flex-wrap: nowrap; gap: 6px; padding: 6px 8px; }
+  .exam-timer { font-size: 1.05rem; min-width: 5ch; }
+  .exam-tabs { flex-wrap: nowrap; overflow-x: auto; min-width: 0; gap: 4px; scrollbar-width: none; }
+  .exam-tab { padding: 4px 8px; flex: none; }
+  .exam-tab-word { display: none; }
+  .exam-bar .btn { padding: 6px 10px; flex: none; }
+}
 .exam-q-title { font-size: 1.3rem; margin: 4px 0 8px; }
 .exam-part { border-top: 1px solid var(--border); padding: 12px 0 6px; }
 .exam-part h3 { margin: 0 0 6px; font-size: 1.1rem; display: flex; gap: 8px; align-items: baseline; }

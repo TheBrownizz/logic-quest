@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
-  EXAM_MINUTES, MAX_ATTEMPTS, partAEarned, partANeedsOptimal, READY_SCORE, bestExam, bossLocked, buildExam, emptyAnswers, recordExam, scoreExam, type PartAnswers,
+  EXAM_MINUTES, lastStage, partAEarned, partANeedsOptimal, READY_SCORE, bestExam, bossLocked, buildExam, emptyAnswers, recordExam, scoreExam, type PartAnswers,
 } from '../../src/game/exam'
-import { emptySave, LocalProgressStore, SAVE_KEY } from '../../src/game/progress'
+import { emptySave, LocalProgressStore, MAX_EXAM_ATTEMPTS, SAVE_KEY, upsertAttempts } from '../../src/game/progress'
 import { switchingWorld } from '../../src/content/switching/world'
 import type { ExamQuestion } from '../../src/content/types'
 
@@ -116,15 +116,26 @@ describe('boss lock and saved attempts', () => {
   it('the boss opens by the 60% rule on the last stage', () => {
     const save = emptySave()
     expect(bossLocked(switchingWorld, save)).toBeGreaterThan(0)
-    const last = [...switchingWorld.stages].sort((a, b) => b.order - a.order)[0]
+    const last = lastStage(switchingWorld)!
+    expect(last.id).toBe([...switchingWorld.stages].sort((a, b) => b.order - a.order)[0].id)
     for (const r of last.rooms) save.rooms[r.id] = { solved: true, optimal: false, noHints: false }
     expect(bossLocked(switchingWorld, save)).toBe(0)
+  })
+  it('Review M6: one dedupe rule (upsertAttempts) for loading, recording and merging', () => {
+    const lo = { at: 7, score: 30, perTopic: [5, 5, 10, 10] }, hi = { at: 7, score: 60, perTopic: [15, 15, 15, 15] }
+    expect(upsertAttempts([lo], [hi])).toEqual([hi])
+    expect(upsertAttempts([hi], [lo])).toEqual([hi])
+    expect(recordExam({ ...emptySave(), exams: { attempts: [hi] } }, lo).exams.attempts).toEqual([hi])
+    const st = new MemStorage()
+    st.setItem(SAVE_KEY, JSON.stringify({ ...emptySave(), exams: { attempts: [hi, lo] } }))
+    expect(new LocalProgressStore(st as unknown as Storage).load().exams.attempts).toEqual([hi])
+    expect(lastStage({ ...switchingWorld, stages: [] })).toBeUndefined()
   })
   it('recordExam keeps the last 20 attempts; bestExam is the highest; READY at 80', () => {
     let s = emptySave()
     expect(bestExam(s)).toBeUndefined()
     for (let i = 0; i < 25; i++) s = recordExam(s, { at: 1000 + i, score: i, perTopic: [i, -1, -1, 0], mode: 'short' })
-    expect(s.exams.attempts).toHaveLength(MAX_ATTEMPTS)
+    expect(s.exams.attempts).toHaveLength(MAX_EXAM_ATTEMPTS)
     expect(s.exams.attempts[0].at).toBe(1005)
     expect(bestExam(s)).toBe(24)
     expect(READY_SCORE).toBe(80)

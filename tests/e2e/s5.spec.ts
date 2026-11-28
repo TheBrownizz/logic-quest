@@ -12,7 +12,8 @@ declare const process: { env: Record<string, string | undefined> }
 type P<T extends LabPuzzle['type']> = Extract<LabPuzzle, { type: T }>
 const room = (id: string) => switchingWorld.stages.flatMap(s => s.rooms).find(r => r.id === id)!
 const allOpen = () => unlockedSave([], 9)
-const SHOT_DIR = '/home/user/logic-quest/.superpowers/sdd/2026-11-28-stages-6-8'
+/** Review screenshots are written only when SHOTS_DIR is set (as in accounts.spec.ts). */
+const SHOT_DIR = process.env.SHOTS_DIR
 const noHScroll = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
 
 async function typeBits(page: Page, firstCell: string, bits: string) {
@@ -79,7 +80,7 @@ test.describe('stage 8 lessons', () => {
 })
 
 for (const width of [1280, 400]) {
-  test(`stage 8 rooms and lesson steps fit at ${width}px${process.env.SHOTS ? ' (screenshots)' : ''}`, async ({ browser }) => {
+  test(`stage 8 rooms and lesson steps fit at ${width}px${SHOT_DIR ? ' (screenshots)' : ''}`, async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width, height: 900 } })
     const page = await ctx.newPage()
     await seed(page, allOpen())
@@ -87,7 +88,7 @@ for (const width of [1280, 400]) {
       await page.goto(`/#/room/${id}`)
       await expect(page.getByTestId('lab-room').or(page.locator('.seq-room')).first()).toBeVisible()
       await noHScroll(page)
-      if (process.env.SHOTS) await page.screenshot({ path: `${SHOT_DIR}/task-5-${id}-${width}.png`, fullPage: true })
+      if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/task-5-${id}-${width}.png`, fullPage: true })
     }
     for (const [lid, sid] of [['sw-8-l1', 'map-da'], ['sw-8-l3', 'step0']]) {
       const save = allOpen()
@@ -96,7 +97,7 @@ for (const width of [1280, 400]) {
       await page.goto(`/#/lesson/${lid}/${sid}`)
       await expect(page.getByTestId('lesson-step')).toHaveAttribute('data-step', sid)
       await noHScroll(page)
-      if (process.env.SHOTS) await page.screenshot({ path: `${SHOT_DIR}/task-5-${lid}-${sid}-${width}.png`, fullPage: true })
+      if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/task-5-${lid}-${sid}-${width}.png`, fullPage: true })
     }
     await ctx.close()
   })

@@ -1,5 +1,5 @@
 import type { ExamQuestion, ExamTopic, World } from '../content/types'
-import { MAX_EXAM_ATTEMPTS, type ExamAttempt, type SaveData } from './progress'
+import { upsertAttempts, type ExamAttempt, type SaveData } from './progress'
 import { UNLOCK_SHARE } from './rules'
 import { mulberry32 } from './run'
 
@@ -9,7 +9,6 @@ export type ExamMode = 'full' | 'short'
 export const EXAM_MINUTES: Record<ExamMode, number> = { full: 150, short: 60 }
 /** "מוכן למבחן" from this score. It opens nothing. */
 export const READY_SCORE = 80
-export const MAX_ATTEMPTS = MAX_EXAM_ATTEMPTS
 export const POINTS = { a: 10, verdict: 5, reason: 5, c: 5 } as const
 export const QUESTION_POINTS = POINTS.a + POINTS.verdict + POINTS.reason + POINTS.c
 
@@ -99,9 +98,13 @@ export function scoreExam(exam: Exam, answers: PartAnswers[]): ExamScore {
   return { score: max ? Math.round((raw / max) * 100) : 0, raw, max, perTopic, questions }
 }
 
+/** The world's last stage by order (the one that opens the boss), or undefined for a world without stages. */
+export const lastStage = (world: World): World['stages'][number] | undefined =>
+  world.stages.reduce<World['stages'][number] | undefined>((m, s) => (!m || s.order > m.order ? s : m), undefined)
+
 /** Rooms of the last stage still to solve before the boss opens (the 60% rule); 0 = open. No lessons gate it. */
 export function bossLocked(world: World, save: SaveData): number {
-  const last = [...world.stages].sort((a, b) => b.order - a.order)[0]
+  const last = lastStage(world)
   if (!last || last.rooms.length === 0) return 0
   const solved = last.rooms.filter(r => save.rooms[r.id]?.solved).length
   let need = 0
@@ -109,10 +112,9 @@ export function bossLocked(world: World, save: SaveData): number {
   return need
 }
 
-/** Adds a finished attempt, keeping the last MAX_ATTEMPTS. */
+/** Adds a finished attempt (progress.upsertAttempts: one per `at`, the newest MAX_EXAM_ATTEMPTS kept). */
 export function recordExam(save: SaveData, attempt: ExamAttempt): SaveData {
-  const attempts = [...save.exams.attempts.filter(a => a.at !== attempt.at), attempt].sort((a, b) => a.at - b.at).slice(-MAX_ATTEMPTS)
-  return { ...save, exams: { attempts } }
+  return { ...save, exams: { attempts: upsertAttempts(save.exams.attempts, [attempt]) } }
 }
 
 /** The best score so far, or undefined before the first attempt. */

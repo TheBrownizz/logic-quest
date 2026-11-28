@@ -114,12 +114,32 @@ const validAttempt = (v: unknown): v is ExamAttempt =>
   Array.isArray(v.perTopic) && v.perTopic.length === 4 && v.perTopic.every(n => typeof n === 'number' && n >= -1 && n <= 25) &&
   (v.mode === undefined || v.mode === 'full' || v.mode === 'short')
 
+/** A canonical copy (fixed key order, own perTopic array), so JSON comparison and storage are stable. */
+const copyAttempt = (a: ExamAttempt): ExamAttempt => ({ at: a.at, score: a.score, perTopic: [...a.perTopic], ...(a.mode ? { mode: a.mode } : {}) })
+
+/**
+ * The one tie rule for two attempts with the same `at` (the same exam, seen twice): the higher score wins, then
+ * the smaller JSON, so the result never depends on which side or which order they came in.
+ */
+export function betterAttempt(x: ExamAttempt, y: ExamAttempt): ExamAttempt {
+  if (x.score !== y.score) return x.score > y.score ? x : y
+  return JSON.stringify(copyAttempt(x)) <= JSON.stringify(copyAttempt(y)) ? x : y
+}
+
+/**
+ * `base` plus `add`, one attempt per `at` (betterAttempt), oldest first, the newest MAX_EXAM_ATTEMPTS kept.
+ * Used to load (normalizeExams), to record (recordExam) and to merge two devices (merge.ts). Returns copies.
+ */
+export function upsertAttempts(base: ExamAttempt[], add: ExamAttempt[]): ExamAttempt[] {
+  const byAt = new Map<number, ExamAttempt>()
+  for (const a of [...base, ...add]) { const b = byAt.get(a.at); byAt.set(a.at, b ? betterAttempt(b, a) : a) }
+  return [...byAt.values()].sort((a, b) => a.at - b.at).slice(-MAX_EXAM_ATTEMPTS).map(copyAttempt)
+}
+
 /** Valid attempts only, one per `at`, oldest first, the last MAX_EXAM_ATTEMPTS. */
 export function normalizeExams(v: unknown): ExamRecord {
   if (!isObj(v) || !Array.isArray(v.attempts)) return { attempts: [] }
-  const byAt = new Map<number, ExamAttempt>()
-  for (const a of v.attempts) if (validAttempt(a)) byAt.set(a.at, { at: a.at, score: a.score, perTopic: [...a.perTopic], ...(a.mode ? { mode: a.mode } : {}) })
-  return { attempts: [...byAt.values()].sort((a, b) => a.at - b.at).slice(-MAX_EXAM_ATTEMPTS) }
+  return { attempts: upsertAttempts([], v.attempts.filter(validAttempt)) }
 }
 
 /** Validates a parsed value as a version-1 save, filling missing fields with empty defaults. */

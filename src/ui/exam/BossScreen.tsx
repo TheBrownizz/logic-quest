@@ -1,4 +1,4 @@
-import { bestExam, bossLocked, EXAM_MINUTES, READY_SCORE } from '../../game/exam'
+import { bestExam, bossLocked, EXAM_MINUTES, lastStage, READY_SCORE } from '../../game/exam'
 import { moreRooms } from '../LockNote'
 import { hrefs } from '../router'
 import { useSave } from '../save'
@@ -14,7 +14,7 @@ export function BossScreen() {
   const boss = world?.boss
   if (!world || !boss) return <NotFound />
   const need = bossLocked(world, save)
-  const last = [...world.stages].sort((a, b) => b.order - a.order)[0]
+  const last = lastStage(world)
   const best = bestExam(save)
   const recent = [...save.exams.attempts].reverse().slice(0, 5)
   return (
@@ -28,7 +28,7 @@ export function BossScreen() {
       {need > 0 ? (
         <div className="lock-note" data-testid="boss-lock">
           <span aria-hidden>🔒</span>
-          <p>המבחן נעול. פתרו {moreRooms(need)} בשלב האחרון ({last.title}) כדי לפתוח אותו.</p>
+          <p>המבחן נעול. פתרו {moreRooms(need)} בשלב האחרון ({last?.title}) כדי לפתוח אותו.</p>
         </div>
       ) : (
         <>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import type { ExamQuestion, World } from '../../content/types'
 import { findLesson } from '../../content/lessons/catalog'
 import {
@@ -79,6 +79,18 @@ export function ExamScreen({ mode }: { mode: ExamMode }) {
 function ExamRun({ world, exam, deadline, onEnd }: { world: World; exam: Exam; deadline: number; onEnd: (a: PartAnswers[], timedOut: boolean) => void }) {
   const [answers, setAnswers] = useState<PartAnswers[]>(() => exam.questions.map(emptyAnswers))
   const [cur, setCur] = useState(0)
+  const tabIds = useId()
+  const tabId = (i: number) => `${tabIds}tab-${i}`, panelId = (i: number) => `${tabIds}panel-${i}`
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
+  /** Roving tabs (M7): the arrows move along the row (RTL: left is next), Home/End jump to the ends. */
+  const onTabKey = (e: KeyboardEvent, i: number) => {
+    const n = exam.questions.length
+    const to = e.key === 'ArrowLeft' ? (i + 1) % n : e.key === 'ArrowRight' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1
+    if (to < 0) return
+    e.preventDefault()
+    setCur(to)
+    tabRefs.current[to]?.focus()
+  }
   const [now, setNow] = useState(() => Date.now())
   const [confirm, setConfirm] = useState(false)
   const answersRef = useRef(answers)
@@ -121,8 +133,9 @@ function ExamRun({ world, exam, deadline, onEnd }: { world: World; exam: Exam; d
         <div className="exam-tabs" role="tablist">
           {exam.questions.map((q, i) => (
             <button key={q.id} type="button" role="tab" aria-selected={cur === i} className={`exam-tab${cur === i ? ' on' : ''}`}
-              data-testid={`exam-tab-${i}`} onClick={() => setCur(i)}>
-              שאלה {i + 1}<small className="mono">{done(answers[i])}/3</small>
+              id={tabId(i)} aria-controls={panelId(i)} tabIndex={cur === i ? 0 : -1} ref={el => { tabRefs.current[i] = el }}
+              data-testid={`exam-tab-${i}`} onClick={() => setCur(i)} onKeyDown={e => onTabKey(e, i)}>
+              <span className="exam-tab-word">שאלה </span>{i + 1}<small className="mono" aria-label={`${done(answers[i])} מתוך 3 סעיפים`}>{done(answers[i])}/3</small>
             </button>
           ))}
         </div>
@@ -146,7 +159,7 @@ function ExamRun({ world, exam, deadline, onEnd }: { world: World; exam: Exam; d
         </div>
       )}
       {exam.questions.map((q, i) => (
-        <div key={q.id} hidden={cur !== i} role="tabpanel" data-testid={`exam-q-${i}`}>
+        <div key={q.id} hidden={cur !== i} role="tabpanel" id={panelId(i)} aria-labelledby={tabId(i)} data-testid={`exam-q-${i}`}>
           <QuestionView world={world} q={q} n={i + 1} order={exam.order[i]} reasonOrder={exam.reasonOrder[i]} ans={answers[i]} set={p => set(i, p)} />
           <div className="row exam-nav">
             {i > 0 && <button type="button" className="btn ghost" onClick={() => setCur(i - 1)}>→ לשאלה הקודמת</button>}
@@ -191,10 +204,10 @@ function QuestionView({ world, q, n, order, reasonOrder, ans, set }: { world: Wo
         </fieldset>
         <fieldset className="choice" data-testid="exam-reason">
           <legend>2. בחרו את הנימוק <small className="muted">(5%)</small></legend>
-          {reasonOrder.map(i => (
+          {reasonOrder.map((i, k) => (
             <label key={i} className={`choice-opt${ans.reason === i ? ' on' : ''}`} data-testid={`reason-${i}`}>
               <input type="radio" name={`${q.id}-reason`} checked={ans.reason === i} onChange={() => set({ reason: i })} />
-              <Prose text={q.b.reasons[i]} />
+              <span className="choice-n">{HEB_LETTERS[k]}.</span> <Prose text={q.b.reasons[i]} />
             </label>
           ))}
         </fieldset>

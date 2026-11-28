@@ -37,9 +37,10 @@ test('7.1: walk the Moore diagram to S1, then the Mealy machine to outputs 0, 1'
   await expect(b2.getByTestId('goal-status')).toContainText('✓')
 })
 
-const SHOT_DIR = '/home/user/logic-quest/.superpowers/sdd/2026-11-28-stages-6-8'
+/** Review screenshots are written only when SHOTS_DIR is set (as in accounts.spec.ts). */
+const SHOT_DIR = process.env.SHOTS_DIR
 for (const width of [1280, 400]) {
-  test(`stage 7 widgets fit at ${width}px${process.env.SHOTS ? ' (screenshots)' : ''}`, async ({ browser }) => {
+  test(`stage 7 widgets fit at ${width}px${SHOT_DIR ? ' (screenshots)' : ''}`, async ({ browser }) => {
     for (const [lessonId, stepId] of [['sw-7-l1', 'walk-parity'], ['sw-7-l1', 'walk-mealy'], ['sw-7-l2', 'twins']]) {
       const ctx = await browser.newContext({ viewport: { width, height: 900 } })
       const page = await ctx.newPage()
@@ -49,7 +50,7 @@ for (const width of [1280, 400]) {
       await page.getByTestId('sw-in-0').click()
       await page.getByTestId('sw-in-1').click()
       await noHorizontalScroll(page)
-      if (process.env.SHOTS) await page.screenshot({ path: `${SHOT_DIR}/task-4-${stepId}-${width}.png`, fullPage: true })
+      if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/task-4-${stepId}-${width}.png`, fullPage: true })
       await ctx.close()
     }
   })

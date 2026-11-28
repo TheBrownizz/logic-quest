@@ -8,6 +8,9 @@ import type { LabPuzzle } from '../../src/content/types'
 import type { SaveData } from '../../src/game/progress'
 import { seed, unlockedSave } from './helpers'
 import { expectStep, lessonUrl, playLesson } from './lessonWalk'
+declare const process: { env: Record<string, string | undefined> }
+/** Review screenshots are written only when SHOTS_DIR is set (as in accounts.spec.ts). */
+const SHOT_DIR = process.env.SHOTS_DIR
 
 type P<T extends LabPuzzle['type']> = Extract<LabPuzzle, { type: T }>
 const room = (id: string) => switchingWorld.stages.flatMap(s => s.rooms).find(r => r.id === id)!
@@ -82,7 +85,7 @@ test('ClockScope: predicting Q column by column completes the step, and it fits 
   }
   await expect(t.getByTestId('goal-status')).toContainText('✓')
   await noHScroll(page)
-  await page.screenshot({ path: '/home/user/logic-quest/.superpowers/sdd/2026-11-28-stages-6-8/task-3-clockscope-400.png' })
+  if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/task-3-clockscope-400.png` })
 })
 
 async function typeBits(page: Page, firstCell: string, bits: string) {
@@ -109,7 +112,7 @@ test.describe('stage 6 rooms', () => {
       await expect(page.getByTestId('schematic')).toBeVisible()
       await page.getByTestId(`identify-opt-${(room(id).puzzle as P<'identify'>).correct}`).click()
       await solved(page)
-      if (id === 'sw-6-r7') await page.screenshot({ path: '/home/user/logic-quest/.superpowers/sdd/2026-11-28-stages-6-8/task-3-room-jk-1280.png' })
+      if (SHOT_DIR && id === 'sw-6-r7') await page.screenshot({ path: `${SHOT_DIR}/task-3-room-jk-1280.png` })
     })
   }
 })
