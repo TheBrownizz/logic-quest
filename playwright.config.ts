@@ -23,7 +23,7 @@ export default defineConfig({
     },
   ],
   projects: [
-    { name: 'guest', testIgnore: /(^|\/)accounts\.spec\.ts$/, use: { baseURL: `http://localhost:${port}` } },
-    { name: 'accounts', testMatch: /(^|\/)accounts\.spec\.ts$/, use: { baseURL: `http://localhost:${fakePort}` } },
+    { name: 'guest', testIgnore: /(^|\/)(accounts|xdevice)\.spec\.ts$/, use: { baseURL: `http://localhost:${port}` } },
+    { name: 'accounts', testMatch: /(^|\/)(accounts|xdevice)\.spec\.ts$/, use: { baseURL: `http://localhost:${fakePort}` } },
   ],
 })
