@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { mergeSaves, MERGE_RULES, RPG_MERGE_RULES } from '../../src/game/merge'
 import { emptyRpg } from '../../src/rpg/data'
-import type { RpgData } from '../../src/rpg/types'
+import { SIG_SLOTS, type RpgData } from '../../src/rpg/types'
+import { findItem } from '../../src/rpg/catalog'
 import { applyUpdate, emptySave, LocalProgressStore, MAX_EXAM_ATTEMPTS, parseSave, SAVE_KEY, type ExamAttempt, type SaveData } from '../../src/game/progress'
 import type { Chip, Circuit, GateKind } from '../../src/logic/circuit'
 
@@ -92,6 +93,17 @@ describe('every SaveData.rpg field has an executable rule (typed per-field fixtu
     const r = mk({ rpg: { ...emptyRpg(), purchases: [{ itemId: 'shared.desk', at: 1, price: 90 }, { itemId: 'shared.rug', at: 2, price: 40 }] } })
     expect(mergeSaves(l, r).rpg.purchases).toEqual([{ itemId: 'shared.desk', at: 1, price: 70 }, { itemId: 'shared.rug', at: 2, price: 40 }])
     expect(mergeSaves(r, l).rpg.purchases).toEqual(mergeSaves(l, r).rpg.purchases)
+  })
+  it('rpg: a class switch on one device and an equip on the other leave no foreign item (review I-1)', () => {
+    const owns2 = [{ itemId: 'theorist.globe', at: 1 }]
+    const a = mk({ rpg: { ...emptyRpg(), purchases: owns2, classId: 'rf', classAt: 30 } })
+    const b = mk({ rpg: { ...emptyRpg(), purchases: owns2, equipped: { ...emptyRpg().equipped, sig4: 'theorist.globe' }, equippedAt: 40 } })
+    for (const m of [mergeSaves(a, b), mergeSaves(b, a)]) {
+      expect(m.rpg.classId).toBe('rf')
+      expect(m.rpg.equipped.sig4).toBeNull()
+    }
+    // normalisation does the same for a stored save
+    expect(parseSave({ ...emptySave(), rpg: { ...emptyRpg(), purchases: owns2, classId: 'rf', equipped: { ...emptyRpg().equipped, sig4: 'theorist.globe' } } })!.rpg.equipped.sig4).toBeNull()
   })
   it('rpg: an equipped item the merged events no longer own becomes null', () => {
     const l = mk({ rpg: { ...emptyRpg(), purchases: owns('shared.desk'), equipped: { ...emptyRpg().equipped, desk: 'shared.desk' }, equippedAt: 9 } })
@@ -243,9 +255,9 @@ function randSave(r: () => number): SaveData {
   }
   s.exams.attempts = Array.from({ length: Math.floor(r() * 4) }, () => att(Math.floor(r() * 10), Math.floor(r() * 25)))
   s.knowledge = [...new Set(s.knowledge)]
-  const items = ['shared.desk', 'shared.rug', 'theorist.globe', 'theorist.telescope', 'rf.dish', 'gone.item']
+  const items = ['shared.desk', 'shared.rug', 'theorist.globe', 'theorist.telescope', 'rf.dish', 'gone.item', 'rf.yagi']
   const evs = () => Array.from({ length: Math.floor(r() * 4) }, () => ({ itemId: items[Math.floor(r() * items.length)], at: Math.floor(r() * 8), ...(r() < 0.5 ? { price: 10 + Math.floor(r() * 3) * 50 } : {}) }))
-  const slots = ['desk', 'rug', 'sig4', 'sig6', 'sig3'] as const
+  const slots = ['desk', 'rug', 'sig4', 'sig6', 'sig3', 'sig4', 'sig4'] as const
   s.rpg = {
     ...emptyRpg(), purchases: evs(), sales: evs(),
     equipped: { ...emptyRpg().equipped, ...Object.fromEntries(slots.filter(() => r() < 0.5).map((sl, i) => [sl, items[i]])) },
@@ -283,6 +295,17 @@ function assertNoLoss(m: SaveData, x: SaveData) {
 describe('mergeSaves properties (seeded)', () => {
   const r = rng(20261128)
   const cases = Array.from({ length: 300 }, () => [randSave(r), randSave(r)] as const)
+  it('never leaves another class\'s signature item equipped (review I-1)', () => {
+    for (const [a, b] of cases) {
+      for (const m of [mergeSaves(a, b), mergeSaves(b, a)]) {
+        const cls = m.rpg.classId ?? 'theorist'
+        for (const slot of SIG_SLOTS) {
+          const id = m.rpg.equipped[slot]
+          if (id !== null) expect(findItem(id)!.classId).toBe(cls)
+        }
+      }
+    }
+  })
   it('never loses progress from either side', () => {
     for (const [a, b] of cases) {
       const m = mergeSaves(a, b)

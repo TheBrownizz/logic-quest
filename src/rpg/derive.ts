@@ -30,6 +30,15 @@ export const EXAM_PASS_MAX = 5
  * stars and lessons carry the level targets (all stars about 27, no stars 16–18). See tests/rpg/derive.test.ts.
  */
 export const RUN_XP_DIVISOR = 10
+/** The most a stage's run can give (spec: up to 400), whatever score is stored. */
+export const RUN_XP_MAX = 400
+/**
+ * The largest high-water marks a save may carry (review I-2): a perfect game shows about 15300 XP and 3000 coins,
+ * so these are more than twice that (tests/rpg/derive.test.ts checks it on the real content). A larger stored
+ * value, tampered or corrupt, is clamped on load, so it can't spread through merges.
+ */
+export const MAX_XP_FLOOR = 40000
+export const MAX_EARNED_FLOOR = 8000
 
 /** Coins per achievement (spec 5.2). */
 export const COIN = {
@@ -51,9 +60,15 @@ export interface CoinBreakdown { rooms: number; stars: number; lessons: number; 
 /** Cumulative XP to reach level n (n ≥ 2); level 1 is where everyone starts. */
 export const xpFor = (n: number): number => Math.round(100 * n ** 1.5)
 
+/** XP beyond this is treated as this (levelFor stays exact and instant for any input, NaN and Infinity included). */
+const XP_CEIL = 1e12
+
+/** The level for `xp`: closed form, then at most a step or two of correction for rounding (review I-2). */
 export function levelFor(xp: number): number {
-  let n = 1
-  while (xpFor(n + 1) <= xp) n++
+  const x = Number.isNaN(xp) ? 0 : Math.min(Math.max(xp, 0), XP_CEIL)
+  let n = Math.max(1, Math.floor((x / 100) ** (2 / 3)))
+  while (n > 1 && xpFor(n) > x) n--
+  while (xpFor(n + 1) <= x) n++
   return n
 }
 
@@ -86,7 +101,7 @@ function counts(s: SaveData): Counts {
   const scores = s.exams.attempts.map(a => a.score)
   const examBest = scores.length ? Math.max(0, ...scores) : 0
   const examPasses = Math.min(EXAM_PASS_MAX, scores.filter(x => x >= EXAM_PASS).length)
-  const runXp = Object.values(s.bestRun).reduce((t, b) => t + Math.floor(Math.max(0, b) / RUN_XP_DIVISOR), 0)
+  const runXp = Object.values(s.bestRun).reduce((t, b) => t + Math.min(RUN_XP_MAX, Math.floor(Math.max(0, b) / RUN_XP_DIVISOR)), 0)
   return { rooms, stars, lessons, knowledge: new Set(s.knowledge).size, examBest, examPasses, runXp }
 }
 

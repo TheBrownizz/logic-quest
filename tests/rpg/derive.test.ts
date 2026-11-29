@@ -3,7 +3,7 @@ import { mergeSaves } from '../../src/game/merge'
 import { emptySave, parseSave, upsertAttempts, type SaveData } from '../../src/game/progress'
 import { CLASSES, CLASS_LIST, towerPrice } from '../../src/rpg/catalog'
 import {
-  COIN, deriveCoinsEarned, deriveXp, levelBonus, levelFor, rankFor, rankTitle, raiseFloors, RUN_XP_DIVISOR, shownEarned, shownLevel, shownXp, XP, xpFor,
+  COIN, MAX_EARNED_FLOOR, MAX_XP_FLOOR, deriveCoinsEarned, deriveXp, levelBonus, levelFor, rankFor, rankTitle, raiseFloors, RUN_XP_DIVISOR, shownEarned, shownLevel, shownXp, XP, xpFor,
 } from '../../src/rpg/derive'
 import { attempt, PERFECT_RUN, played, STAGES } from './fixtures'
 
@@ -65,6 +65,29 @@ describe('deriveXp (spec 5.1 table)', () => {
   })
   it('stars count only on a solved room', () => {
     expect(deriveXp(mk({ rooms: { r: { solved: false, optimal: true, noHints: true } } })).total).toBe(0)
+  })
+})
+
+describe('bounded work and values (review I-2)', () => {
+  const loopLevel = (xp: number) => { let n = 1; while (xpFor(n + 1) <= xp) n++; return n }
+  it('levelFor matches the step-by-step definition for levels 0–200, at and around every threshold', () => {
+    for (let n = 0; n <= 200; n++) for (const xp of [xpFor(n) - 1, xpFor(n), xpFor(n) + 1]) expect(levelFor(xp)).toBe(loopLevel(xp))
+  })
+  it('levelFor is instant for absurd values', () => {
+    const t = Date.now()
+    for (const xp of [1e15, Number.MAX_SAFE_INTEGER, Infinity, NaN, -Infinity]) expect(Number.isFinite(levelFor(xp))).toBe(true)
+    expect(Date.now() - t).toBeLessThan(50)
+  })
+  it('the floors are clamped on load to a plausible maximum, above twice a perfect game', () => {
+    const perfect = played({ stars: true, run: PERFECT_RUN, knowledge: 1, exams: [100, 100, 100, 100, 100] })
+    expect(MAX_XP_FLOOR).toBeGreaterThanOrEqual(2 * shownXp(perfect))
+    expect(MAX_EARNED_FLOOR).toBeGreaterThanOrEqual(2 * shownEarned(perfect))
+    const s = parseSave({ ...emptySave(), rpg: { xpFloor: 1e300, earnedFloor: Number.MAX_VALUE } })!
+    expect(s.rpg.xpFloor).toBe(MAX_XP_FLOOR)
+    expect(s.rpg.earnedFloor).toBe(MAX_EARNED_FLOOR)
+  })
+  it('a stage\'s run gives at most 400 XP, whatever its stored score', () => {
+    expect(deriveXp(mk({ bestRun: { s1: 4000, s2: 1e12 } })).runs).toBe(800)
   })
 })
 

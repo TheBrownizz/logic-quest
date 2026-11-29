@@ -1,4 +1,5 @@
-import { findItem } from './catalog'
+import { DEFAULT_CLASS, findItem, usableBy } from './catalog'
+import { MAX_EARNED_FLOOR, MAX_XP_FLOOR } from './derive'
 import { ownership } from './ownership'
 import { CLASS_IDS, SLOT_IDS, type ClassId, type Equipped, type PurchaseEvent, type RpgData, type RpgEvent, type SlotId } from './types'
 
@@ -31,16 +32,23 @@ function events(v: unknown, withPrice: boolean): PurchaseEvent[] {
     .map(e => ({ itemId: e.itemId, at: e.at, ...(withPrice && finite(e.price) && e.price >= 0 ? { price: e.price } : {}) })))
 }
 
-/** Each slot keeps only a catalog item of that slot that `owned` holds; anything else becomes null. */
-export function cleanEquipped(v: unknown, owned: Set<string>): Equipped {
+/**
+ * Each slot keeps only a catalog item of that slot that `owned` holds and the class can use (its own signature
+ * items, or shared ones; `classId` undefined means the default class); anything else becomes null (review I-1).
+ */
+export function cleanEquipped(v: unknown, owned: Set<string>, classId: ClassId | undefined): Equipped {
   const out = emptyEquipped()
   if (!isObj(v)) return out
+  const cls = classId ?? DEFAULT_CLASS
   for (const slot of SLOT_IDS) {
     const id = v[slot]
-    if (typeof id === 'string' && findItem(id)?.slot === slot && owned.has(id)) out[slot as SlotId] = id
+    const item = typeof id === 'string' ? findItem(id) : undefined
+    if (item && item.slot === slot && owned.has(item.id) && usableBy(item, cls)) out[slot as SlotId] = item.id
   }
   return out
 }
+
+const floor = (v: unknown, max: number): number => (finite(v) && v > 0 ? Math.min(v, max) : 0)
 
 /** Builds the canonical object (fixed key order, no undefined keys). */
 export function canonRpg(r: RpgData): RpgData {
@@ -61,9 +69,9 @@ export function normalizeRpg(v: unknown): RpgData {
   const owned = ownership({ purchases, sales }).owned
   const r: RpgData = {
     purchases, sales,
-    equipped: cleanEquipped(v.equipped, owned),
-    xpFloor: finite(v.xpFloor) && v.xpFloor > 0 ? v.xpFloor : 0,
-    earnedFloor: finite(v.earnedFloor) && v.earnedFloor > 0 ? v.earnedFloor : 0,
+    equipped: cleanEquipped(v.equipped, owned, isClass(v.classId) ? v.classId : undefined),
+    xpFloor: floor(v.xpFloor, MAX_XP_FLOOR),
+    earnedFloor: floor(v.earnedFloor, MAX_EARNED_FLOOR),
   }
   if (isClass(v.classId)) { r.classId = v.classId; if (finite(v.classAt)) r.classAt = v.classAt }
   if (finite(v.equippedAt)) r.equippedAt = v.equippedAt

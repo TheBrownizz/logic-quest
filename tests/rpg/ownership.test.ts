@@ -196,3 +196,14 @@ describe('two devices (Review Focus 1)', () => {
     expect(() => mergeSaves(s, base)).not.toThrow()
   })
 })
+
+describe('auto-equip on buy after review I-1', () => {
+  it('a purchase still goes into its empty slot, also after a class switch', () => {
+    let s = chooseClass(rich(), 'rf', 1)
+    s = buyItem(s, 'rf.dish', 2)
+    expect(s.rpg.equipped.sig3).toBe('rf.dish')
+    s = buyItem(s, DESK, 3)
+    expect(s.rpg.equipped.desk).toBe(DESK)
+    expect(parseSave(s)!.rpg.equipped.sig3).toBe('rf.dish') // survives normalisation
+  })
+})

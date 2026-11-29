@@ -76,7 +76,10 @@ function classWinner(l: RpgData, r: RpgData): Pick<RpgData, 'classId' | 'classAt
 function mergeEquipped(l: RpgData, r: RpgData): Equipped {
   const owned = ownership({ purchases: unionEvents(l.purchases, r.purchases), sales: unionEvents(l.sales, r.sales) }).owned
   // Unowned items are dropped from both sides first, so merging the result again changes nothing.
-  const a = cleanEquipped(l.equipped, owned), b = cleanEquipped(r.equipped, owned)
+  // ... and so is any signature item of a class other than the merged one (a switch on one device, an equip on
+  // another; review I-1)
+  const cls = classWinner(l, r).classId
+  const a = cleanEquipped(l.equipped, owned, cls), b = cleanEquipped(r.equipped, owned, cls)
   const tl = l.equippedAt ?? -1, tr = r.equippedAt ?? -1
   if (tl !== tr) return tl > tr ? a : b
   const out = { ...a }
