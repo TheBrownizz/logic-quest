@@ -1,6 +1,6 @@
 # The motion language (read this before animating anything)
 
-> **Main-chunk files (anything statically imported from `src/main.tsx`: App, MapScreen, StageScreen, Stars, run/*, Collection, rpg/HeaderBar, SaveMenu…) must not import `m`, `LazyMotion`, `domAnimation` (or anything else that pulls Motion's runtime) nor `PathDraw`, `SignalPulse`, `bumpProps`, `motionMath`, `MotionScope`. Use the Web-Animations primitives from `src/ui/motion` (the barrel `index.ts` exports only those). `tests/ui/motionChunks.test.ts` walks the static import graph and fails CI otherwise.**
+> **Main-chunk files (anything statically imported from `src/main.tsx`: App, MapScreen, StageScreen, Stars, run/*, Collection, rpg/HeaderBar, SaveMenu…) may import from Motion ONLY `MotionConfig`, `useReducedMotion`, `useReducedMotionConfig` (from `motion/react`) and types — no `m`, `LazyMotion`, `useSpring`, `animate`, subpaths or anything else (allow-list) nor `PathDraw`, `SignalPulse`, `bumpProps`, `motionMath`, `MotionScope`. Use the Web-Animations primitives from `src/ui/motion` (the barrel `index.ts` exports only those). `tests/ui/motionChunks.test.ts` walks the static import graph and fails CI otherwise.**
 >
 > **Check your work in dev too (`npx vite`): React StrictMode mounts every component twice there. e2e runs the production build, where it doesn't. `tests/e2e/motion-dev.spec.ts` runs the celebration against the dev server; copy it for any primitive that keeps refs across effects.**
 
