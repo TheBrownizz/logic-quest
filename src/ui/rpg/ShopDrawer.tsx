@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { m } from 'motion/react'
+import { useEffect, useState, type MouseEvent } from 'react'
 import { findItem, itemsForClass } from '../../rpg/catalog'
 import type { ItemDef, SlotId } from '../../rpg/types'
 import { useDialog } from '../account/useDialog'
@@ -6,6 +7,19 @@ import { Coin } from './HeaderBar'
 import { shownEquipped } from '../../rpg/shown'
 import { useRpg } from './RpgContext'
 import { ItemPreview, SLOT_LABEL } from './TowerView'
+import { useMotionReduced } from '../motion/reduced'
+import { spring } from '../motion/tokens'
+import { pulse, useAnimateOn } from './feel'
+import { CoinBurst, type Burst } from './feelLazy'
+
+/**
+ * The drawer's entrance: a spring from the screen's edge (the drawer sits at the inline end, the left in RTL).
+ * spring.soft with a little more bounce, so the panel visibly settles; Motion (reducedMotion="user") turns
+ * the movement off under reduced motion and keeps only the fade.
+ */
+const DRAWER_SPRING = { ...spring.soft, bounce: 0.18 }
+/** Where the drawer starts: a little off its edge (the inline end: left in RTL, right in LTR). */
+const drawerFrom = () => (typeof document !== 'undefined' && document.documentElement.dir === 'ltr' ? 1 : -1) * 64
 
 /** Selling asks first (review M-8). */
 export const confirmSale = (name: string, refund: number): boolean => window.confirm(`למכור את ${name} ב-${refund} מטבעות?`)
@@ -26,6 +40,14 @@ export function ShopDrawer({ slot, onSlot, onClose }: { slot: SlotId | null; onS
     setFocusItem(null)
   }, [save, focusItem, panel])
   const done = (id: string, text: string) => { setMsg(text); setFocusItem(id) }
+  // a purchase: coins scatter from the buy button (decoration; the purchase is saved by then)
+  const [burst, setBurst] = useState<Burst | null>(null)
+  const scatter = (e: MouseEvent<HTMLElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    setBurst(b => ({ id: (b?.id ?? 0) + 1, x: r.left + r.width / 2, y: r.top + r.height / 2 }))
+  }
+  const reduced = useMotionReduced()
+  const balanceRef = useAnimateOn<HTMLSpanElement>(state.balance, el => pulse(el, 1.15))
   // what the slots show (owned, usable by the class), never the raw register (review I-1)
   const shown = shownEquipped(save.rpg, state.cls.id)
   const items = itemsForClass(state.cls.id).filter(i => slot === null || i.slot === slot)
@@ -46,7 +68,7 @@ export function ShopDrawer({ slot, onSlot, onClose }: { slot: SlotId | null; onS
           </p>
           <div className="row rpg-shop-actions">
             {!owned && (
-              <button className="btn" disabled={!check.ok} onClick={() => { buy(i.id); done(i.id, `נקנה: ${i.name}`) }}
+              <button className="btn" disabled={!check.ok} onClick={e => { buy(i.id); done(i.id, `נקנה: ${i.name}`); scatter(e) }}
                 aria-label={`קנייה: ${i.name}, ${i.price} מטבעות${check.ok ? '' : ` (לא זמין: ${WHY[check.reason] ?? ''})`}`}>
                 {check.ok ? 'קנייה' : WHY[check.reason] ?? 'קנייה'}
               </button>
@@ -66,10 +88,11 @@ export function ShopDrawer({ slot, onSlot, onClose }: { slot: SlotId | null; onS
   const filterName = slot ? (findItem(shown[slot] ?? '')?.name ?? SLOT_LABEL[slot]) : null
   return (
     <div className="overlay rpg-drawer-overlay" onClick={onClose}>
-      <aside className="rpg-drawer" ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="shop-title" data-testid="shop" onClick={e => e.stopPropagation()}>
+      <m.aside className="rpg-drawer" ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="shop-title" data-testid="shop" onClick={e => e.stopPropagation()}
+        initial={{ x: reduced ? 0 : drawerFrom(), opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ x: DRAWER_SPRING, opacity: { duration: 0.15 } }}>
         <header className="rpg-drawer-head">
           <h2 id="shop-title">חנות</h2>
-          <span className={`rpg-balance${state.balance < 0 ? ' negative' : ''}`}><Coin size={16} /><span className="mono" data-testid="shop-balance">{state.balance}</span><span className="sr-only">מטבעות</span></span>
+          <span className={`rpg-balance${state.balance < 0 ? ' negative' : ''}`} ref={balanceRef}><Coin size={16} /><span className="mono" data-testid="shop-balance">{state.balance}</span><span className="sr-only">מטבעות</span></span>
           <button className="btn ghost rpg-close" onClick={onClose} aria-label="סגירת החנות">✕</button>
         </header>
         {slot && (
@@ -78,7 +101,8 @@ export function ShopDrawer({ slot, onSlot, onClose }: { slot: SlotId | null; onS
         {state.balance < 0 && <p className="err rpg-neg">היתרה שלילית (קניות בשני מכשירים). אפשר לקנות שוב כשתרוויח מטבעות.</p>}
         <p role="status" className="ok rpg-shop-msg">{msg}</p>
         <ul className="rpg-shop-list">{items.map(row)}</ul>
-      </aside>
+        <CoinBurst burst={burst} />
+      </m.aside>
     </div>
   )
 }

@@ -18,7 +18,7 @@
 .rpg-xp { display: grid; gap: 2px; min-width: 96px; }
 .rpg-xp-track { display: block; height: 7px; border-radius: 999px; background: var(--bg); border: 1px solid var(--border); overflow: hidden; }
 .rpg-xp-track.big { height: 12px; }
-.rpg-xp-fill { display: block; height: 100%; background: linear-gradient(90deg, var(--one), var(--flow)); border-radius: inherit; transition: width .6s ease; }
+.rpg-xp-fill { display: block; height: 100%; background: linear-gradient(90deg, var(--one), var(--flow)); border-radius: inherit; }
 [dir="rtl"] .rpg-xp-fill, .rpg-xp-fill { margin-inline-start: 0; }
 /* the header's fill follows its counting XP frame by frame: transform only, no transition (motion language) */
 .rpg-xp-fill.scale { width: 100%; transition: none; transform-origin: right; }
@@ -41,13 +41,11 @@
   display: inline-flex; gap: 8px; align-items: center; padding: 8px 16px; border-radius: 999px;
   background: var(--surface-hi); border: 1px solid var(--one); color: var(--text); font-weight: 600;
   box-shadow: 0 0 22px var(--one-glow), 0 8px 24px rgba(0, 0, 0, .35);
-  animation: rpg-toast-in .35s cubic-bezier(.2, .9, .3, 1.3);
 }
 .rpg-toast .mono { color: var(--one); }
 .rpg-toast-coins { display: inline-flex; align-items: center; gap: 4px; }
 .rpg-toast-coins .mono { color: var(--amber); }
 .rpg-toast-sep { color: var(--muted); }
-@keyframes rpg-toast-in { from { opacity: 0; transform: translateY(14px) scale(.92); } to { opacity: 1; transform: none; } }
 
 /* ---------------------------------------------------------------- dialogs */
 .rpg-levelup, .rpg-welcome { text-align: center; justify-items: center; }
@@ -64,9 +62,11 @@
   mask: radial-gradient(circle, #000 30%, transparent 70%); -webkit-mask: radial-gradient(circle, #000 30%, transparent 70%);
   animation: rpg-levelup-rays 14s linear infinite;
 }
-.rpg-levelup { animation: rpg-levelup-pop .45s cubic-bezier(.2, .9, .3, 1.25); }
 @keyframes rpg-levelup-rays { to { transform: rotate(360deg); } }
-@keyframes rpg-levelup-pop { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: none; } }
+/* the burst (RpgOverlays LevelUpDialog, Web Animations): sparks fly out from the companion's centre */
+.rpg-levelup-sparks { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
+.rpg-spark { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--one); box-shadow: 0 0 10px var(--one-glow); opacity: 0; }
+.rpg-spark.amber { background: var(--amber); box-shadow: 0 0 10px var(--amber-glow); }
 .rpg-welcome-art { width: 120px; }
 .rpg-welcome .row { justify-content: center; }
 .rpg-companion-art { display: block; width: 100%; }
@@ -119,10 +119,8 @@
 .rpg-drawer {
   width: min(100vw, 440px); height: 100%; overflow-y: auto; background: var(--surface); border-inline-start: 1px solid var(--border);
   padding: 18px 18px 28px; display: grid; align-content: start; gap: 12px; box-shadow: 0 0 60px rgba(0, 0, 0, .5);
-  animation: rpg-drawer-in .28s ease-out;
 }
 .rpg-drawer:focus { outline: none; }
-@keyframes rpg-drawer-in { from { transform: translateX(-24px); opacity: 0; } to { transform: none; opacity: 1; } }
 .rpg-drawer-head { display: flex; align-items: center; gap: 12px; position: sticky; top: -18px; background: var(--surface); padding-block: 6px; z-index: 1; }
 .rpg-drawer-head h2 { margin: 0; margin-inline-end: auto; }
 .rpg-close { padding: 4px 10px; }
@@ -167,8 +165,7 @@
 .rpg-sources { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .rpg-sources li { display: grid; grid-template-columns: minmax(0, 9em) 1fr 4em; gap: 10px; align-items: center; }
 .rpg-sources .mono { text-align: end; }
-.rpg-source-bar { height: 8px; border-radius: 999px; background: var(--bg); overflow: hidden; }
-.rpg-source-bar span { display: block; height: 100%; background: var(--one); border-radius: inherit; }
+.rpg-source-bar { height: 8px; border-radius: 999px; background: var(--bg); overflow: hidden; border: 0; }
 .rpg-coin-stats { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; margin: 0; }
 .rpg-coin-stats dt { color: var(--muted); }
 .rpg-coin-stats dd { margin: 0; text-align: end; }
@@ -179,5 +176,16 @@
 .rpg-inv-sub { font-size: 1rem; margin: 18px 0 4px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .rpg-toast, .rpg-levelup, .rpg-levelup-rays, .rpg-drawer { animation: none !important; }
+  .rpg-levelup-rays { animation: none !important; }
 }
+
+/* ---------------------------------------------------------------- game feel (feel.tsx, Web Animations; transform/opacity only) */
+/* zero specificity: a screen's own bar classes (rpg-xp-track, rpg-source-bar, …) restyle it freely */
+:where(.grow-bar) { display: block; height: 8px; border-radius: 999px; background: var(--bg); border: 1px solid var(--border); overflow: hidden; }
+:where(.grow-fill) { display: block; width: 100%; height: 100%; background: var(--one); border-radius: inherit; transform-origin: right; }
+:where([dir="ltr"] .grow-fill) { transform-origin: left; }
+.float-up { position: absolute; pointer-events: none; white-space: nowrap; font-weight: 800; }
+.coin-burst { position: fixed; z-index: 70; width: 0; height: 0; pointer-events: none; }
+.coin-burst-coin { position: absolute; left: -7px; top: -7px; display: block; will-change: transform, opacity; }
+.unlock-ring { position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--one); box-shadow: 0 0 18px var(--one-glow); pointer-events: none; }
+.unlock-glow { position: absolute; inset: -1px; border-radius: inherit; border: 1px solid var(--one); box-shadow: 0 0 22px var(--one-glow); pointer-events: none; }

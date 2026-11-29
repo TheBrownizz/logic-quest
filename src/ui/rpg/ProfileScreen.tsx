@@ -9,6 +9,8 @@ import { shownEquipped } from '../../rpg/shown'
 import { useRpg } from './RpgContext'
 import { CompanionArt } from './RpgOverlays'
 import { confirmSale } from './ShopDrawer'
+import { GrowBar } from './feelLazy'
+import { gap } from '../motion/tokens'
 import './rpg.css'
 
 const XP_SOURCES: [key: 'rooms' | 'stars' | 'lessons' | 'knowledge' | 'runs' | 'examBest' | 'examPasses', label: string][] = [
@@ -50,7 +52,7 @@ export function ProfileScreen() {
           <p className="muted rpg-profile-kicker">{s.classChosen ? cls.specialty : 'עוד לא בחרת מחלקה'}</p>
           <h1 className="title" data-testid="profile-title">{cls.name} · {rankTitle(s.rank, cls)} · רמה <span className="mono">{s.level}</span></h1>
           <div className="rpg-profile-xp">
-            <span className="rpg-xp-track big"><span className="rpg-xp-fill" style={{ width: `${pct}%` }} /></span>
+            <GrowBar frac={pct / 100} className="rpg-xp-track big" fillClassName="rpg-xp-fill scale" data-testid="profile-xp-bar" />
             <span className="muted"><span className="mono">{s.xp}</span> ניסיון · עוד <span className="mono">{s.nextLevel - s.xp}</span> לרמה <span className="mono">{s.level + 1}</span></span>
           </div>
           <div className="row">
@@ -64,10 +66,10 @@ export function ProfileScreen() {
         <div className="rpg-card">
           <h2 className="sub">מקורות הניסיון</h2>
           <ul className="rpg-sources">
-            {XP_SOURCES.map(([k, label]) => (
+            {XP_SOURCES.map(([k, label], i) => (
               <li key={k}>
                 <span>{label}</span>
-                <span className="rpg-source-bar" aria-hidden="true"><span style={{ width: `${(s.xpBreakdown[k] / maxSource) * 100}%` }} /></span>
+                <GrowBar frac={s.xpBreakdown[k] / maxSource} delay={0.1 + i * gap.tight} className="rpg-source-bar" />
                 <span className="mono">{s.xpBreakdown[k]}</span>
               </li>
             ))}

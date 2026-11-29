@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import type { ExamQuestion, ReviewLink, World } from '../../content/types'
 import { findLesson } from '../../content/lessons/catalog'
 import {
@@ -16,8 +16,40 @@ import { NotFound } from '../StageScreen'
 import { worlds } from '../worlds'
 import { bossWorld, clock, HEB_LETTERS, TOPIC_NAMES } from './examText'
 import { useBossBank } from './bossBanks'
+import { CountUp } from '../motion/CountUp'
+import { Pop } from '../motion/Pop'
+import { useMotionReduced } from '../motion/reduced'
+import { dur, gap } from '../motion/tokens'
+import { pulse } from '../rpg/feel'
+import { GrowBar } from '../rpg/feelLazy'
 import '../lab/lab.css'
 import './exam.css'
+
+/** Seconds the result's score counts for. */
+const SCORE_COUNT = 0.6
+/** The clock ticks visibly (a pulse each second) in the last minute, and once as it turns low (5 minutes). */
+const LAST_MINUTE = 60_000
+const LOW = 5 * 60_000
+
+/** The exam clock: the time left, pulsing in the last minute (decoration: the deadline itself is the logic's). */
+function ExamTimer({ left }: { left: number }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  const reduced = useMotionReduced()
+  const sec = Math.max(0, Math.ceil(left / 1000))
+  const low = left < LOW
+  const final = left > 0 && left <= LAST_MINUTE
+  const wasLow = useRef(low)
+  useLayoutEffect(() => {
+    const turnedLow = low && !wasLow.current
+    wasLow.current = low
+    if (reduced || !(final || turnedLow)) return
+    const a = pulse(ref.current, final ? 1.12 : 1.2, 1, final ? dur.base : dur.slow)
+    return () => a?.cancel()
+  }, [sec, reduced])
+  return (
+    <span ref={ref} className={`exam-timer mono${low ? ' low' : ''}`} data-testid="exam-timer" data-final={final ? 'true' : undefined} role="timer" aria-label="זמן שנותר">{clock(left)}</span>
+  )
+}
 
 type Phase =
   | { kind: 'ready' }
@@ -132,7 +164,7 @@ function ExamRun({ world, exam, deadline, onEnd }: { world: World; exam: Exam; d
   return (
     <section className="exam running">
       <div className="exam-bar" role="toolbar" aria-label="ניווט במבחן">
-        <span className={`exam-timer mono${left < 5 * 60_000 ? ' low' : ''}`} data-testid="exam-timer" role="timer" aria-label="זמן שנותר">{clock(left)}</span>
+        <ExamTimer left={left} />
         <div className="exam-tabs" role="tablist">
           {exam.questions.map((q, i) => (
             <button key={q.id} type="button" role="tab" aria-selected={cur === i} className={`exam-tab${cur === i ? ' on' : ''}`}
@@ -252,19 +284,19 @@ function Results({ world, exam, answers, score, timedOut, onAgain }: { world: Wo
       <h1 className="title">תוצאות {exam.mode === 'short' ? 'המבחן המקוצר' : 'המבחן'}</h1>
       {timedOut && <p className="lock-note" role="status"><span aria-hidden>⏱️</span> הזמן נגמר. המבחן הוגש עם מה שעניתם עד אז.</p>}
       <div className="score-hero">
-        <span className="score-num mono" data-testid="exam-score">{score.score}</span><span className="muted">/100</span>
-        {ready && <span className="ready-badge" data-testid="ready-badge">מוכן למבחן</span>}
+        <Pop from={0.6}><CountUp value={score.score} from={0} duration={SCORE_COUNT} className="score-num" data-testid="exam-score" /></Pop><span className="muted">/100</span>
+        {ready && <Pop delay={SCORE_COUNT} className="ready-badge" data-testid="ready-badge">מוכן למבחן</Pop>}
         {exam.mode === 'short' && <span className="muted score-raw">({score.raw} מתוך {score.max}, מנורמל)</span>}
       </div>
       <div className="seq-table-wrap">
         <table className="exam-table" data-testid="exam-breakdown">
           <thead><tr><th scope="col">נושא</th><th scope="col">א׳ (10)</th><th scope="col">ב׳ (10)</th><th scope="col">ג׳ (5)</th><th scope="col">סה״כ (25)</th></tr></thead>
           <tbody>
-            {score.questions.map(s => (
+            {score.questions.map((s, i) => (
               <tr key={s.id}>
                 <th scope="row">{TOPIC_NAMES[s.topic]}</th>
                 <td className="mono">{s.a}</td><td className="mono">{s.verdict + s.reason}</td><td className="mono">{s.c}</td>
-                <td className="mono"><b>{s.total}</b></td>
+                <td className="mono exam-total"><b>{s.total}</b><GrowBar frac={s.total / 25} delay={0.1 + i * gap.base} className="exam-topic-bar" data-testid="exam-topic-bar" /></td>
               </tr>
             ))}
           </tbody>

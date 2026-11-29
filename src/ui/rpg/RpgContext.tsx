@@ -6,6 +6,7 @@ import { deriveCoinsEarned, deriveXp, levelBonus, levelFor, rankFor, shownEarned
 import { balance, ownership } from '../../rpg/ownership'
 import type { ClassDef, ClassId, SlotId } from '../../rpg/types'
 import { uiGet, uiSet } from '../account/uiStorage'
+import { parseHash } from '../router'
 import { useSave, useSaveInternal } from '../save'
 
 /** Remembered on this device only (spec 5.9.8): the player skipped the class picker. */
@@ -89,7 +90,14 @@ export function deriveState(save: SaveData): RpgState {
   }
 }
 
-const TOAST_MS = 3200
+/** True while the room `id` is the current screen (its solve celebration will show the gain). */
+const onRoomScreen = (id: string): boolean => {
+  const r = parseHash(window.location.hash)
+  return r.name === 'room' && r.roomId === id
+}
+
+/** How long a toast stays (the toast fades out at the end of it). */
+export const TOAST_MS = 3200
 const MERGE_MS = 1500
 
 /**
@@ -123,10 +131,14 @@ export function RpgProvider({ children }: { children: ReactNode }) {
     const coins = shownEarned(after) - shownEarned(before)
     const at = Date.now()
     const levelUp = levelFor(shownXp(after)) > levelFor(shownXp(before))
+    let celebrated = false
     for (const id of Object.keys(after.rooms)) {
-      if (after.rooms[id] !== before.rooms[id]) gains.current.set(id, { xp: Math.max(0, xp), coins: Math.max(0, coins), at, levelUp })
+      if (after.rooms[id] === before.rooms[id]) continue
+      gains.current.set(id, { xp: Math.max(0, xp), coins: Math.max(0, coins), at, levelUp })
+      if (onRoomScreen(id)) celebrated = true
     }
-    if (xp > 0 || coins > 0) {
+    // a solve on the room's own screen: its celebration (SolveStars) shows and flies this gain, no toast as well
+    if ((xp > 0 || coins > 0) && !celebrated) {
       const now = at
       const l = last.current
       if (l && now - l.at < MERGE_MS) {

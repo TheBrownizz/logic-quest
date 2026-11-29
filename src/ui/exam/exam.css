@@ -25,7 +25,7 @@
   padding: 10px 12px; margin-bottom: 14px; background: color-mix(in srgb, var(--surface) 92%, transparent);
   border: 1px solid var(--border); border-radius: var(--radius); backdrop-filter: blur(6px);
 }
-.exam-timer { font-size: 1.3rem; font-weight: 700; color: var(--one); min-width: 5.5ch; }
+.exam-timer { display: inline-block; font-size: 1.3rem; font-weight: 700; color: var(--one); min-width: 5.5ch; transform-origin: center; }
 .exam-timer.low { color: var(--danger); }
 .exam-tabs { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; }
 .exam-tab {
@@ -58,6 +58,8 @@
 .exam-table th, .exam-table td { padding: 8px 14px; border-bottom: 1px solid var(--border); text-align: center; }
 .exam-table thead th { background: var(--surface-hi); color: var(--muted); font-weight: 600; }
 .exam-table tbody th { text-align: start; font-weight: 500; }
+.exam-total { min-width: 72px; }
+.exam-topic-bar { height: 6px; margin-top: 5px; }
 .exam-review { list-style: none; padding: 0; display: grid; gap: 10px; }
 .exam-review > li { padding: 12px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
 .exam-review ul { margin: 6px 0; padding-inline-start: 20px; }
@@ -70,3 +72,7 @@
 .path .boss-node.locked .node { color: var(--zero); border-color: var(--zero); box-shadow: none; }
 .node-meta .ready-badge { margin-inline-start: 8px; font-family: var(--font-ui); }
 @media (prefers-reduced-motion: reduce) { .boss-mode { transition: none; } }
+
+/* The rooms' unlock moment is the motion language's now (rpg/feel.tsx UnlockGlow + Stagger): retire the old
+   CSS keyframes of .rooms.just-unlocked (lessons.css) without touching that file. */
+ul.rooms.just-unlocked .room-row { animation: none; position: relative; }

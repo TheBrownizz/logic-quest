@@ -8,18 +8,19 @@
 .lives { font-size: 1.5rem; letter-spacing: .1em; white-space: nowrap; }
 .heart.on { color: var(--danger); text-shadow: 0 0 10px var(--danger); }
 .heart.off { color: var(--zero); }
-.mult { font-size: 1.7rem; font-weight: 800; color: var(--amber); text-shadow: 0 0 14px var(--amber-glow); display: inline-block; animation: rpop .45s cubic-bezier(.2, 1.6, .4, 1); }
-.score { font-size: 1.7rem; font-weight: 700; color: var(--one); text-shadow: 0 0 12px var(--one-glow); text-align: start; }
-.progress { font-size: .9rem; white-space: nowrap; }
-@keyframes rpop { 0% { transform: scale(.4); } 60% { transform: scale(1.5); } 100% { transform: scale(1); } }
+.mult { font-size: 1.7rem; font-weight: 800; color: var(--amber); text-shadow: 0 0 14px var(--amber-glow); display: inline-block; transform-origin: center; }
+.score-wrap { position: relative; justify-self: start; }
+.score { font-size: 1.7rem; font-weight: 700; color: var(--one); text-shadow: 0 0 12px var(--one-glow); text-align: start; display: inline-block; }
+.score-gain { inset-inline-start: 100%; top: -2px; margin-inline-start: 8px; font-size: 1.05rem; color: var(--amber); text-shadow: 0 0 10px var(--amber-glow); }
+.progress { font-size: .9rem; white-space: nowrap; display: inline-block; justify-self: start; }
+.progress.last { color: var(--amber); }
+.lives { display: inline-block; }
 
 .run-card {
   background: linear-gradient(160deg, var(--surface-hi), var(--surface));
   border: 1px solid var(--border); border-radius: calc(var(--radius) + 4px);
   padding: 20px 22px 22px; box-shadow: 0 10px 40px color-mix(in srgb, var(--bg) 70%, transparent);
-  animation: deal .35s ease-out;
 }
-@keyframes deal { from { opacity: 0; transform: translateY(14px) rotate(-1deg); } to { opacity: 1; transform: none; } }
 .card-top { display: flex; justify-content: space-between; align-items: center; }
 .run-kind { font-size: .8rem; color: var(--amber); letter-spacing: .08em; }
 .card-text { font-size: 1.25rem; font-weight: 500; margin: 10px 0 18px; line-height: 1.6; }
@@ -41,7 +42,7 @@
 .run-big:active:not(:disabled) { transform: scale(.97); }
 .run-big:disabled:not(.chosen) { opacity: .45; }
 
-.reasons { display: grid; gap: 10px; margin-top: 16px; animation: deal .25s ease-out; }
+.reasons { display: grid; gap: 10px; margin-top: 16px; }
 .step { margin: 0; font-size: .9rem; }
 .run-opt {
   font: inherit; color: var(--text); text-align: start; cursor: pointer; display: flex; gap: 12px; align-items: baseline;
@@ -66,16 +67,15 @@
   margin-top: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--amber);
   background: color-mix(in srgb, var(--amber) 9%, var(--surface)); box-shadow: 0 0 18px var(--amber-glow);
 }
-.knowledge.flip { animation: flip .6s ease-out; transform-origin: center; }
-@keyframes flip { 0% { transform: perspective(600px) rotateX(90deg); opacity: 0; } 100% { transform: perspective(600px) rotateX(0); opacity: 1; } }
+.knowledge.flip { transform-origin: center; }
 .k-label { font-size: .75rem; color: var(--amber); letter-spacing: .08em; font-weight: 700; }
 .knowledge p { margin: 4px 0 6px; }
 .source { font-size: .8rem; }
 .run-next { margin-top: 16px; width: 100%; font-size: 1.1rem; padding-block: 12px; }
 
 .end { text-align: center; }
-.end-score { font-size: 4rem; font-weight: 800; color: var(--one); text-shadow: 0 0 24px var(--one-glow); animation: rpop .6s cubic-bezier(.2, 1.6, .4, 1); }
-.newbest { font-size: 1.6rem; font-weight: 800; color: var(--amber); text-shadow: 0 0 16px var(--amber-glow); margin: 4px 0; animation: rpop .7s .2s both cubic-bezier(.2, 1.6, .4, 1); }
+.end-score { display: block; font-size: 4rem; font-weight: 800; color: var(--one); text-shadow: 0 0 24px var(--one-glow); }
+.newbest { font-size: 1.6rem; font-weight: 800; color: var(--amber); text-shadow: 0 0 16px var(--amber-glow); margin: 4px 0; }
 .mistakes { list-style: none; padding: 0; margin: 0 0 16px; display: grid; gap: 8px; text-align: start; }
 .mistakes a { display: block; padding: 10px 14px; border: 1px solid var(--amber); border-radius: 12px; background: var(--surface); }
 .mistakes a:hover { box-shadow: 0 0 14px var(--amber-glow); }
@@ -102,7 +102,6 @@
   .progress { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mult, .run-card, .reasons, .knowledge.flip, .end-score, .newbest { animation: none; }
   .run-big, .run-opt { transition: none; }
 }
 .truth { font-weight: 600; }
