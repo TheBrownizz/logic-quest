@@ -96,9 +96,10 @@
 ```ts
 SaveData.rpg = {
   classId?: ClassId; classAt?: number
-  purchases: { itemId: string; at: number }[]
+  purchases: { itemId: string; at: number; price?: number }[]  // המחיר ששולם בפועל
   sales: { itemId: string; at: number }[]
   equipped: Record<SlotId, string | null>; equippedAt?: number
+  xpFloor?: number; earnedFloor?: number; seenLevel?: number  // סימני מים, ממוזגים לפי מקסימום
 }
 ```
 כללי המיזוג:
@@ -185,8 +186,8 @@ SaveData.rpg = {
 7. **חישוב.**
    - "כוכב נוסף" פירושו `optimal` ו-`noHints`.
    - שיעור שדולג שווה בדיוק לשיעור שהושלם, ואין תוספת אם עושים אותו אחר כך.
-   - בונוס הרמה הוא סכום של 25×n לכל רמה מ-2 ועד הרמה הנוכחית.
-   - את הכיול של ⌊bestRun/20⌋ הבונה עושה מול `run.ts`, ושומר על יעדי הרמות מסעיף 5.1.
+   - בונוס הרמה הוא סכום של 5×n לכל רמה מ-2 ועד הרמה הנוכחית (החלטה R1).
+   - ריצות: ⌊bestRun/10⌋, עד 400 לשלב (החלטה R1), ושומרים על יעדי הרמות מסעיף 5.1.
 8. **מסך בחירת המחלקה.**
    - דילוג נשמר ב-`uiStorage` לכל מכשיר בנפרד.
    - אם המחלקה כבר נקבעה, כולל דרך סנכרון ממכשיר אחר, המסך לא מוצג.
