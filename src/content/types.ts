@@ -35,11 +35,11 @@ export type LabPuzzle =
   | { type: 'state-table'; machine: MachineSpec; show: 'equations' | 'diagram' | 'none'; fill?: 'next' | 'out' | 'both'; rows?: number[] }
   /**
    * Write the flip-flop input equations (D by default; T or J/K) and the output equations of `machine`, whose
-   * state encoding is given, shown as a state table or a diagram. Each equation is checked for equivalence with
+   * state encoding is given, shown as a state table or a diagram, or (`none`) described in words by the prompt. Each equation is checked for equivalence with
    * don't-cares free (unused state codes, and for JK the excitation's x); the optimal star needs total literals
    * <= the QM minimum. stateVars + inputs must be 2–4 variables (an embedded K-map helps with each function).
    */
-  | { type: 'fsm-equations'; machine: MachineSpec; show: 'table' | 'diagram'; ff?: DesignFF }
+  | { type: 'fsm-equations'; machine: MachineSpec; show: 'table' | 'diagram' | 'none'; ff?: DesignFF }
   /**
    * Draw Q under the given clock and inputs, one cell per column (a column is a phase or part of one).
    * Must pass validateWaveConfig(kind, clk, inputs, q0). Checked against simulateWave.
@@ -57,7 +57,14 @@ export interface Hint { text: string }
 export interface Room { id: string; title: string; intro: string; puzzle: LabPuzzle; hints: Hint[] }
 
 export type Card =
-  | { id: string; kind: 'claim'; stage: string; text: string; isTrue: boolean; reasons: string[]; correctReason: number; examReason: string; knowledge: string; source: string }
+  | {
+    id: string; kind: 'claim'; stage: string; text: string; isTrue: boolean; reasons: string[]; correctReason: number; examReason: string; knowledge: string; source: string
+    /**
+     * Wrong reasons (indices) that argue for the right verdict but with a wrong mechanism, so the reason is not
+     * free once the verdict is known (Review I2). Every boss claim has at least one; optional elsewhere.
+     */
+    agreesWithVerdict?: number[]
+  }
   | { id: string; kind: 'mcq'; stage: string; text: string; options: [string, string, string, string, string, string]; correct: number; knowledge: string; source: string }
 
 export type Claim = Extract<Card, { kind: 'claim' }>
@@ -89,10 +96,22 @@ export interface ExamQuestion {
    * optimal gate count). Default: true for kmap and fsm-equations, false otherwise.
    */
   aNeedsOptimal?: boolean
-  review: { lesson?: string; room?: string }
+  /**
+   * Where to go back after a mistake. The question-level link is the fallback; `a`, `b`, `c` override it for a
+   * mistake in that part (a topic-4 question mixes subtopics). The validator checks every target exists.
+   */
+  review: ReviewLink & { a?: ReviewLink; b?: ReviewLink; c?: ReviewLink }
 }
 
+/** A lesson and/or a room to review (at least one). */
+export interface ReviewLink { lesson?: string; room?: string }
+
 /** The world's boss: a mock exam drawn from `bank` (spec 6.5). It opens by the 60% rule on the last stage. */
-export interface Boss { id: string; title: string; bank: ExamQuestion[] }
+export interface Boss {
+  id: string
+  title: string
+  /** The questions. Empty in the app's map world (ui/worlds.ts): the exam screens load it on demand (Review M1). */
+  bank: ExamQuestion[]
+}
 
 export interface World { id: string; title: string; icon: string; stages: Stage[]; boss?: Boss }

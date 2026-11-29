@@ -1,4 +1,4 @@
-import type { ExamQuestion, ExamTopic, World } from '../content/types'
+import type { ExamQuestion, ExamTopic, ReviewLink, World } from '../content/types'
 import { upsertAttempts, type ExamAttempt, type SaveData } from './progress'
 import { UNLOCK_SHARE } from './rules'
 import { mulberry32 } from './run'
@@ -101,6 +101,12 @@ export function scoreExam(exam: Exam, answers: PartAnswers[]): ExamScore {
 /** The world's last stage by order (the one that opens the boss), or undefined for a world without stages. */
 export const lastStage = (world: World): World['stages'][number] | undefined =>
   world.stages.reduce<World['stages'][number] | undefined>((m, s) => (!m || s.order > m.order ? s : m), undefined)
+
+/** Where to review a mistake in `part` (Review I5): the part's own link, else the question's. */
+export function reviewFor(q: ExamQuestion, part: 'a' | 'b' | 'c'): ReviewLink {
+  const own = q.review[part]
+  return own ?? { lesson: q.review.lesson, room: q.review.room }
+}
 
 /** Rooms of the last stage still to solve before the boss opens (the 60% rule); 0 = open. No lessons gate it. */
 export function bossLocked(world: World, save: SaveData): number {

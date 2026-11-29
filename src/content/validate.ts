@@ -7,7 +7,7 @@ import { layoutSchematic } from '../ui/schematic/geometry'
 import { layoutStateDiagram } from '../ui/schematic/stateDiagram'
 import { askedRows, hasSRInputs, puzzleTable, tableOf, usedStates } from '../ui/lab/seqLogic'
 import { allLessons } from './lessons/catalog'
-import type { Card, ExamQuestion, MachineSpec, Room, World } from './types'
+import type { Card, ExamQuestion, MachineSpec, ReviewLink, Room, World } from './types'
 
 const norm = (s: string) => s.replace(/\s+/g, '').toUpperCase()
 const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i])
@@ -171,10 +171,16 @@ function validateExamQuestion(q: ExamQuestion, w: World, bossId: string, chips: 
   validateCard(q.b, bossId, errs)
   validateCard(q.c, bossId, errs)
   if (q.c.figure) { try { layoutSchematic(q.c.figure) } catch (e) { err(`part c figure: ${msg(e)}`) } }
+  if (!q.b.agreesWithVerdict?.length) err('part b needs a wrong reason that agrees with the verdict (agreesWithVerdict)')
   const roomIds = new Set(w.stages.flatMap(s => s.rooms.map(r => r.id)))
-  if (!q.review.lesson && !q.review.room) err('review needs a lesson or a room')
-  if (q.review.room && !roomIds.has(q.review.room)) err(`review room "${q.review.room}" does not exist`)
-  if (q.review.lesson && !lessonIds.has(q.review.lesson)) err(`review lesson "${q.review.lesson}" does not exist`)
+  const checkLink = (l: ReviewLink | undefined, where: string) => {
+    if (!l) return
+    if (!l.lesson && !l.room) err(`${where} needs a lesson or a room`)
+    if (l.room && !roomIds.has(l.room)) err(`${where} room "${l.room}" does not exist`)
+    if (l.lesson && !lessonIds.has(l.lesson)) err(`${where} lesson "${l.lesson}" does not exist`)
+  }
+  checkLink(q.review, 'review')
+  for (const p of ['a', 'b', 'c'] as const) checkLink(q.review[p], `review.${p}`)
 }
 
 function validateCard(card: Card, stageId: string, errs: string[]): void {
@@ -188,6 +194,9 @@ function validateCard(card: Card, stageId: string, errs: string[]): void {
     if (new Set(card.reasons.map(r => r.trim())).size !== card.reasons.length) err('claim reasons are not distinct')
     if (!Number.isInteger(card.correctReason) || card.correctReason < 0 || card.correctReason >= card.reasons.length) {
       err('correctReason out of range')
+    }
+    for (const i of card.agreesWithVerdict ?? []) {
+      if (!Number.isInteger(i) || i < 0 || i >= card.reasons.length || i === card.correctReason) err(`agreesWithVerdict ${i} is not a wrong reason`)
     }
   } else {
     if (card.options.length !== 6) err(`mcq has ${card.options.length} options (need 6)`)

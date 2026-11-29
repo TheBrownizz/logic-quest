@@ -1,7 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import { expectBossValid } from './stageTestUtils'
 import { switchingWorld } from '../../src/content/switching/world'
-import { srNandFigure, masterSlaveFigure } from '../../src/content/switching/boss-bank'
+import { srNandFigure, masterSlaveFigure, UPDN3, q17Facts } from '../../src/content/switching/boss-bank'
+import { buildExam, reviewFor } from '../../src/game/exam'
+import { designFunctions, minLiterals, varsOf } from '../../src/ui/lab/seqLogic'
+import { findLesson } from '../../src/content/lessons/catalog'
 import { minimizeSOP, primeImplicants, literalCount } from '../../src/logic/qm'
 import { simulateWave } from '../../src/logic/waveform'
 import { tableOf, waveAnswer } from '../../src/ui/lab/seqLogic'
@@ -20,13 +23,19 @@ type P<T extends LabPuzzle['type']> = Extract<LabPuzzle, { type: T }>
 describe('boss bank', () => {
   it('is valid, 4+ per topic, at least 40% false claims', () => {
     expectBossValid()
-    expect(bank.length).toBe(16)
-    for (const t of [1, 2, 3, 4]) expect(bank.filter(x => x.topic === t).length).toBe(4)
+    expect(bank.length).toBe(17)
+    for (const t of [1, 2, 3]) expect(bank.filter(x => x.topic === t).length).toBe(4)
+    expect(bank.filter(x => x.topic === 4).length).toBe(5) // Review I3: q17
     expect(bank.filter(x => !x.b.isTrue).length / bank.length).toBeGreaterThanOrEqual(0.4)
   })
-  it('the right reason is not always in the same place', () => {
-    const count = [0, 1, 2].map(i => bank.filter(x => x.b.correctReason === i).length)
-    for (const c of count) expect(c).toBeGreaterThanOrEqual(4)
+  it('the right reason is shown at every position (the exam shuffles reasons; source order does not matter)', () => {
+    const count = [0, 0, 0]
+    for (let seed = 1; seed <= 300; seed++) {
+      const e = buildExam(bank, 'full', seed)
+      e.questions.forEach((x, i) => { count[e.reasonOrder[i].indexOf(x.b.correctReason)]++ })
+    }
+    const total = count.reduce((a, b) => a + b, 0)
+    for (const c of count) expect(c / total).toBeGreaterThan(0.25)
     // the sample questions keep their reasons, only reordered
     expect(q(1).b.reasons[q(1).b.correctReason]).toContain('מעריך מוטה 0 יחד עם מנטיסה 0')
   })
@@ -36,6 +45,50 @@ describe('boss bank', () => {
     expect(target.st).toBe('sw-6-latches')
     expect(target.r.puzzle).toMatchObject({ type: 'waveform', kind: 'latch-D' })
     expect(q(15).review.lesson).toBe('sw-6-l3')
+  })
+  it('Review I3: q17 is a D-flip-flop design from words, re-derived by hand', () => {
+    const x = q(17)
+    expect(x.topic).toBe(4)
+    expect(x.a).toMatchObject({ type: 'fsm-equations', show: 'none', ff: 'D' })
+    expect(x.aNeedsOptimal).toBe(true)
+    const t = tableOf(UPDN3)
+    // the words: X = 1 counts up S0→S1→S2→S0, X = 0 counts down S0→S2→S1→S0; codes S0 00, S1 01, S2 10
+    const rows = t.rows.filter(r => r.state < 3).map(r => [r.state, r.input, r.next, r.out])
+    expect(rows).toEqual([[0, 0, 2, 0], [0, 1, 1, 0], [1, 0, 0, 0], [1, 1, 2, 0], [2, 0, 1, 1], [2, 1, 0, 1]])
+    // rows ABX: DA = 1 at 000, 011; DB = 1 at 001, 100; Z = 1 at 100, 101; 110 and 111 are don't-cares
+    const fns = designFunctions(t, 'D').map(f => [f.name, f.minterms, f.dontCares])
+    expect(fns).toEqual([['DA', [0, 3], [6, 7]], ['DB', [1, 4], [6, 7]], ['Z', [4, 5], [6, 7]]])
+    expect(q17Facts).toEqual({ DA: "BX + A'B'X'", DB: "AX' + A'B'X", Z: 'A', daLits: 5, daLitsNoDC: 6 })
+    expect(minLiterals(designFunctions(t, 'D'), varsOf(t).length)).toBe(11)
+    expect(x.b.isTrue).toBe(false) // 5 literals with the don't-cares, 6 without
+    expect(right(17)).toBe("AX' + A'B'X")
+    // every wrong DB option differs from DB on a used row (rows 0–5)
+    const ev = (e: string, r: number) => {
+      const p = parseExpr(e, ['A', 'B', 'X'])
+      if (!p.ok) throw new Error(e)
+      return p.eval({ A: ((r >> 2) & 1) as 0 | 1, B: ((r >> 1) & 1) as 0 | 1, X: (r & 1) as 0 | 1 })
+    }
+    const db = [0, 1, 2, 3, 4, 5].map(r => ([1, 4].includes(r) ? 1 : 0))
+    x.c.options.forEach((o, i) => {
+      const differs = [0, 1, 2, 3, 4, 5].some(r => ev(strip(o), r) !== db[r])
+      expect(differs, strip(o)).toBe(i !== x.c.correct)
+    })
+  })
+  it('Review I5: per-part review links exist and point at the subtopic', () => {
+    const rooms = new Map(switchingWorld.stages.flatMap(s => s.rooms.map(r => [r.id, s.id] as const)))
+    for (const x of bank) for (const part of ['a', 'b', 'c'] as const) {
+      const l = reviewFor(x, part)
+      expect(l.lesson || l.room, `${x.id} ${part}`).toBeTruthy()
+      if (l.room) expect(rooms.has(l.room), `${x.id} ${part} ${l.room}`).toBe(true)
+      if (l.lesson) expect(findLesson(l.lesson), `${x.id} ${part} ${l.lesson}`).toBeDefined()
+    }
+    // q14 ג (a NAND SR latch with enable) and q16 ג (master-slave) go to stage 6
+    expect(rooms.get(reviewFor(q(14), 'c').room!)).toBe('sw-6-latches')
+    expect(reviewFor(q(14), 'c').room).toBe('sw-6-r8')
+    expect(reviewFor(q(16), 'c').lesson).toBe('sw-6-l3')
+    expect(rooms.get(reviewFor(q(16), 'a').room!)).toBe('sw-8-design')
+    // a part without its own link falls back to the question's
+    expect(reviewFor(q(1), 'c')).toEqual({ lesson: q(1).review.lesson, room: q(1).review.room })
   })
   it('kmap minimal cover is smaller than the minterm count', () => {
     for (const x of bank) if (x.a.type === 'kmap') expect(minimizeSOP(x.a.nVars, x.a.minterms, x.a.dontCares).length).toBeLessThan(x.a.minterms.length)
@@ -163,8 +216,11 @@ describe('boss bank', () => {
   it('topic 4 re-derived', () => {
     const t = tableOf((q(14).a as P<'state-table'>).machine)
     const row = (s: number) => t.rows.filter(r => r.state === s).map(r => [r.next!.toString(2).padStart(3, '0'), r.out])
-    expect(row(0)).toEqual([['001', 0], ['001', 1], ['010', 0], ['000', 1]])
-    expect(row(6)).toEqual([['101', 0], ['110', 1], ['011', 1], ['010', 1]])
+    // M5: rows 011 and 101, names A B C / X Y / Z. By hand: in 011, A+ = X' + Y, B+ = A'C = 1, C+ = 0, Z = 0;
+    // in 101, A+ = Y, B+ = 0, C+ = Y', Z = X.
+    expect((q(14).a as P<'state-table'>).rows).toEqual([3, 5])
+    expect(row(3)).toEqual([['110', 0], ['110', 0], ['010', 0], ['110', 0]])
+    expect(row(5)).toEqual([['001', 0], ['100', 0], ['001', 1], ['100', 1]])
     expect(isMoore(t)).toBe(false)
     const w = q(15).a as P<'waveform'>
     expect(waveAnswer(w)).toEqual([0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1])

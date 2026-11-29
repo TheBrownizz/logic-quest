@@ -71,7 +71,7 @@ describe('validateRoom: sequential kinds', () => {
   })
 })
 
-const claim = (id: string, stage: string): Card => ({ id, kind: 'claim', stage, text: 't', isTrue: false, reasons: ['a', 'b', 'c'], correctReason: 0, examReason: 'קצר', knowledge: 'k', source: 'סילבוס: x' })
+const claim = (id: string, stage: string): Card => ({ id, kind: 'claim', stage, text: 't', isTrue: false, reasons: ['a', 'b', 'c'], correctReason: 0, agreesWithVerdict: [1], examReason: 'קצר', knowledge: 'k', source: 'סילבוס: x' })
 const mcq = (id: string, stage: string): Card => ({ id, kind: 'mcq', stage, text: 't', options: ['1', '2', '3', '4', '5', '6'], correct: 0, knowledge: 'k', source: 'סילבוס: x' })
 const q = (id: string, over: Partial<ExamQuestion> = {}): ExamQuestion => ({
   id, topic: 1, prompt: 'p', a: { type: 'number', prompt: 'n', answer: '1', check: 'exact' },
@@ -91,7 +91,14 @@ describe('validateWorld: boss', () => {
       q('q3'),
       q('q4', { review: {} }),
       q('q5', { c: { ...(mcq('q5-c', 'boss') as ExamQuestion['c']), figure: { parts: [], wires: [{ from: 'a', to: 'b' }] } } }),
+      q('q6', { review: { room: 'r1', c: { room: 'gone' }, a: {} } }),
+      q('q7', { b: { ...(claim('q7-b', 'boss') as ExamQuestion['b']), agreesWithVerdict: [] } }),
+      q('q8', { b: { ...(claim('q8-b', 'boss') as ExamQuestion['b']), agreesWithVerdict: [0] } }),
     ] }))
+    expect(errs.some(e => e.startsWith('q6') && /review\.c room "gone"/.test(e))).toBe(true)
+    expect(errs.some(e => e.startsWith('q6') && /review\.a needs/.test(e))).toBe(true)
+    expect(errs.some(e => e.startsWith('q7') && /agreesWithVerdict/.test(e))).toBe(true)
+    expect(errs.some(e => e.startsWith('q8-b') && /agreesWithVerdict 0/.test(e))).toBe(true)
     expect(errs.some(e => e.startsWith('q5') && /figure/.test(e))).toBe(true)
     expect(errs.some(e => e.startsWith('q1-b') && /stage/.test(e))).toBe(true)
     expect(errs.some(e => e.startsWith('q2') && /nope/.test(e))).toBe(true)

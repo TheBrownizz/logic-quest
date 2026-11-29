@@ -9,7 +9,8 @@ import { muxTree, romBits } from '../../logic/sizing'
 import { referenceChips } from '../chips'
 import { cardsFor, ltr, node as n, wire as w } from './helpers'
 import { stage5 } from './stage5'
-import { minimizeSOP, formatSOP } from '../../logic/qm'
+import { minimizeSOP, formatSOP, literalCount } from '../../logic/qm'
+import { designFunctions, tableOf, varsOf } from '../../ui/lab/seqLogic'
 import { syl } from './syllabus'
 
 const BOSS = 'sw-boss'
@@ -36,9 +37,10 @@ const sampleBank: ExamQuestion[] = [
       reasons: [
         'מעריך מוטה 0 יחד עם מנטיסה 0 שמורים לייצוג האפס, בשני ערכי ביט הסימן',
         'מעריך מוטה 0 פירושו חזקה 0, ולכן המילה מייצגת את המספר 1',
-        'את האפס מייצגים רק כשכל 32 הביטים שווים 1',
+        `מעריך מוטה 0 הוא חזקה ${ltr('−127')}, ומנטיסה 0 כופלת אותה ב-0, ולכן יוצא 0`,
       ],
       correctReason: 0,
+      agreesWithVerdict: [2],
       examReason: 'מעריך ומנטיסה אפסים שמורים לאפס, עם כל אחד מערכי ביט הסימן',
       knowledge: 'ב-IEEE-754 מעריך מוטה 0 עם מנטיסה 0 הוא אפס; מעריך 0 עם מנטיסה שאינה 0 הוא מספר תת-נורמלי.',
       source: syl(2),
@@ -61,10 +63,11 @@ const sampleBank: ExamQuestion[] = [
       isTrue: false,
       reasons: [
         'רק Prime Implicants חיוניים חייבים להופיע, ואת השאר בוחרים רק כשצריך אותם לכיסוי',
-        'כל Prime Implicant מכסה מינטרם שאף Prime Implicant אחר לא מכסה',
+        'רק ה-Prime Implicant הגדול ביותר במפה חייב להופיע, ואת השאר מוסיפים לפי סדר הגודל עד שהכיסוי שלם',
         'בשיטת הטבלה אין שלב של בחירת כיסוי, ולכן כולם נכנסים לביטוי',
       ],
       correctReason: 0,
+      agreesWithVerdict: [1],
       examReason: 'רק החיוניים חייבים להופיע; את השאר בוחרים לפי הצורך',
       knowledge: 'אחרי מציאת כל ה-Prime Implicants בוחרים קודם את החיוניים, ואז מינימום של נוספים שמשלימים את הכיסוי.',
       source: syl(5),
@@ -88,9 +91,10 @@ const sampleBank: ExamQuestion[] = [
       reasons: [
         `שלושה משתנים בוחרים כניסה, ובכל כניסה הפונקציה של המשתנה הרביעי היא 0, 1, X או ${ltr("X'")}`,
         'מרבב עם 3 קווי בחירה מממש רק פונקציות של 3 משתנים',
-        'כדי לממש 4 משתנים צריך להוסיף שער OR לכל כניסת נתונים',
+        `מרבב עם 3 קווי בחירה הוא בעצם 8 שערי AND, ועם ${ltr("X'")} בכניסות אפשר להפוך כל AND ל-NAND ולבנות ממנו כל פונקציה`,
       ],
       correctReason: 0,
+      agreesWithVerdict: [2],
       examReason: 'כל כניסת נתונים מקבלת את הפונקציה של המשתנה הרביעי',
       knowledge: `מרבב עם n קווי בחירה מממש כל פונקציה של ${ltr('n + 1')} משתנים כשכניסות הנתונים מקבלות 0, 1, X או ${ltr("X'")}.`,
       source: syl(4),
@@ -117,9 +121,10 @@ const sampleBank: ExamQuestion[] = [
       reasons: [
         'שני דלגלגים נותנים רק 4 קודים, ולחמישה מצבים שונים צריך 5 קודים',
         'מספר הדלגלגים תמיד שווה למספר המצבים של המכונה',
-        'דלגלג JK יחיד מספיק לכל מכונה, כי הוא יכול להתהפך',
+        'כל דלגלג מחזיק שני מצבים, ולכן לחמישה מצבים דרושים שלושה דלגלגים',
       ],
       correctReason: 0,
+      agreesWithVerdict: [2],
       examReason: 'שני ביטים נותנים 4 קודים בלבד, ויש 5 מצבים שונים',
       knowledge: 'k דלגלגים נותנים 2 בחזקת k קודים. כדי לקודד n מצבים שונים צריך שהקודים יספיקו לכולם.',
       source: syl(10),
@@ -131,7 +136,11 @@ const sampleBank: ExamQuestion[] = [
       knowledge: 'Latch רגיש לרמה ושקוף כל זמן שה-Enable פעיל; Flip-Flop מגיב רק לקצה של השעון.',
       source: syl(9),
     }),
-    review: { room: 'sw-7-r1' },
+    review: {
+      room: 'sw-7-r3', lesson: 'sw-7-l1',
+      b: { room: 'sw-7-r6', lesson: 'sw-7-l2' },
+      c: { room: 'sw-6-r4', lesson: 'sw-6-l3' },
+    },
   },
 ]
 
@@ -260,9 +269,9 @@ const muxNand: Circuit = {
 }
 
 const MACHINE14: Extract<ExamQuestion['a'], { type: 'state-table' }>['machine'] = {
-  from: 'equations', stateVars: ['y1', 'y2', 'y3'], inputs: ['x1', 'x2'],
-  next: { y1: "y2·x1' + y3·x2", y2: "y1'·y3 + y2·x2 + y3'·x1·x2'", y3: "y1·x2' + y2'·y3'·x1'" },
-  out: { z: "y1·x1 + y3'·x2" },
+  from: 'equations', stateVars: ['A', 'B', 'C'], inputs: ['X', 'Y'],
+  next: { A: "B·X' + C·Y", B: "A'·C + B·Y + C'·X·Y'", C: "A·Y' + B'·C'·X'" },
+  out: { Z: "A·X + C'·Y" },
 }
 
 const WAVE15 = {
@@ -273,6 +282,22 @@ const WAVE15 = {
 /** Six-state mod-6 counter of 1s in X; Z = 1 when the count is 2 or 5 (mod 6). Equivalent pairs (s, s+3). */
 const next16 = Array.from({ length: 6 }, (_, s) => [s, (s + 1) % 6])
 const out16 = Array.from({ length: 6 }, (_, s) => [s % 3 === 2 ? 1 : 0, s % 3 === 2 ? 1 : 0])
+
+/**
+ * q17 (Review I3): an up/down counter mod 3 given in words. X = 1 counts up (S0→S1→S2→S0), X = 0 counts down
+ * (S0→S2→S1→S0); Z = 1 in S2 only (Moore). Encoding AB: S0 = 00, S1 = 01, S2 = 10; code 11 unused.
+ */
+export const UPDN3: Extract<ExamQuestion['a'], { type: 'fsm-equations' }>['machine'] = {
+  from: 'rows', stateVars: ['A', 'B'], inputs: ['X'], outputs: ['Z'], used: [0, 1, 2],
+  next: [[2, 1], [0, 2], [1, 0]], out: [[0, 0], [0, 0], [1, 1]],
+}
+const T17 = tableOf(UPDN3)
+const V17 = varsOf(T17)
+const FN17 = Object.fromEntries(designFunctions(T17, 'D').map(f => [f.name, f]))
+/** Minimal SOP of a design function, with or without the unused code's don't-cares. */
+const sop17 = (name: string, dc = true) => minimizeSOP(V17.length, FN17[name].minterms, dc ? FN17[name].dontCares : [])
+const DB17 = formatSOP(sop17('DB'), V17)
+export const q17Facts = { DA: formatSOP(sop17('DA'), V17), DB: DB17, Z: formatSOP(sop17('Z'), V17), daLits: literalCount(sop17('DA')), daLitsNoDC: literalCount(sop17('DA', false)) }
 
 const Q = (id: string) => `sw-boss-${id}`
 const mk = <T extends ExamQuestion>(q: T) => q
@@ -293,10 +318,11 @@ const newQuestions: ExamQuestion[] = [
       isTrue: false,
       reasons: [
         'לפני הנקודה הבינארית יש ביט חבוי שהוא תמיד 1 ואינו נשמר, ולכן הספרות המשמעותיות הן 24',
-        'הביט החבוי תופס את אחד ממקומות המנטיסה, ולכן נשארים 22 ביטים משמעותיים',
-        'ביט הסימן נספר כספרה משמעותית נוספת, ולכן יש 24 ביטים משמעותיים',
+        'הביט החבוי תופס את אחד מ-23 המקומות הנשמרים של המנטיסה, ולכן נשארים רק 22 ביטים משמעותיים ולא 23',
+        'ביט הסימן נספר כספרה משמעותית נוספת לצד 23 ביטי המנטיסה, ולכן יש 24 ביטים משמעותיים',
       ],
       correctReason: 0,
+      agreesWithVerdict: [1, 2],
       examReason: 'יש ביט חבוי 1 שלא נשמר, ולכן יש 24 ביטים משמעותיים',
       knowledge: 'במנטיסה נשמרים 23 הביטים שאחרי הנקודה, והביט שלפניה (1 במספרים נורמליים) חבוי. בסך הכל 24 ביטים משמעותיים.',
       source: syl(2),
@@ -322,10 +348,11 @@ const newQuestions: ExamQuestion[] = [
       isTrue: true,
       reasons: [
         'שני המספרים הם חזקות של 2: אחרי הביט החבוי כל ביטי המנטיסה הם 0, ורק החזקה שונה',
-        'כל מספר קטן מ-1 נשמר עם ביט סימן שונה, ולכן הסימן נבדל',
+        'במספרים קטנים מ-1 שדה המנטיסה תמיד אפס והערך נקבע מהמעריך בלבד, ולכן גם בין 0.5 ל-0.25 רק המעריך שונה',
         'המנטיסה של 0.5 היא 0.5 והמנטיסה של 0.25 היא 0.25, ולכן שדות המנטיסה נבדלים',
       ],
       correctReason: 0,
+      agreesWithVerdict: [1],
       examReason: 'שניהם חזקות של 2: המנטיסה זהה (אפסים), והמעריך שונה ב-1',
       knowledge: `חזקה של 2 היא 1.0 כפול 2 בחזקת ${ltr('e')}, ולכן כל 23 ביטי המנטיסה הם 0. המעריך המוטה הוא ${ltr('e + 127')}: 126 עבור 0.5 ו-125 עבור 0.25.`,
       source: syl(2),
@@ -352,9 +379,10 @@ const newQuestions: ExamQuestion[] = [
       reasons: [
         'ביט הזוגיות מגלה שמספר האחדות השתנה, אך לא מצביע על המקום שבו הביט התהפך',
         'ביט הזוגיות מסמן את מקום השגיאה, כי הוא נקבע לפי מיקום האחדות במילה',
-        'כשביט אחד מתהפך, ביט הזוגיות מתהפך איתו, ולכן המילה נשארת תקינה',
+        'ביט זוגיות זוגית לא מגלה בכלל היפוך של ביט יחיד, כי היפוך אחד משאיר את מספר האחדות זוגי, ולכן אין מה לתקן',
       ],
       correctReason: 0,
+      agreesWithVerdict: [2],
       examReason: 'הזוגיות מגלה שגיאה בודדת אך לא מאתרת את הביט שהתהפך',
       knowledge: 'ביט זוגיות מגלה שגיאה במספר אי-זוגי של ביטים, אך כל אחד מהביטים יכול להיות הפגוע, ולכן אי אפשר לתקן. תיקון דורש קוד כמו Hamming.',
       source: syl(2),
@@ -379,9 +407,10 @@ const newQuestions: ExamQuestion[] = [
       reasons: [
         'בחלק מהפונקציות יש כמה כיסויים שונים באותו מספר איברים ובאותו מספר ליטרלים',
         'הביטוי המינימלי נקבע לפי הצורה הקנונית של הפונקציה, ולכן הוא תמיד אחד',
-        'לכל פונקציה יש Prime Implicant חיוני אחד בלבד, והוא קובע את הביטוי',
+        "רק תאי Don't Care יוצרים כמה ביטויים מינימליים, כי לכל אחד מהם בוחרים 0 או 1; בלעדיהם הביטוי המינימלי תמיד יחיד",
       ],
       correctReason: 0,
+      agreesWithVerdict: [2],
       examReason: 'בכיסוי מעגלי אפשר לבחור באיזה Prime Implicants לכסות, ולכן יש כמה מינימליים',
       knowledge: 'לעיתים כמה כיסויים שונים של אותה פונקציה נותנים אותו מספר איברים ואותו מספר ליטרלים, למשל כשה-Prime Implicants יוצרים מעגל.',
       source: syl(5),
@@ -408,6 +437,7 @@ const newQuestions: ExamQuestion[] = [
         'במחבר ripple-carry הנשא מחושב במקביל בכל הביטים, ולכן ה-TPD לא תלוי במספר הביטים',
       ],
       correctReason: 0,
+      agreesWithVerdict: [2],
       examReason: 'יש השהיית XOR קבועה בתחילה; רק חלק ה-FA גדל פי 2',
       knowledge: `${ltr(`${TPD_C(4)} ns`)} עבור 4 ביטים ו-${ltr(`${TPD_C(8)} ns`)} עבור 8: ${ltr(`${XOR_NS} + n·${FA_NS}`)}. הקבוע ${ltr(String(XOR_NS))} אינו מוכפל.`,
       source: syl(4),
@@ -435,9 +465,10 @@ const newQuestions: ExamQuestion[] = [
       reasons: [
         'החצי הראשון מחבר את A ו-B, השני מחבר את הסכום החלקי עם Cin, והנשא היוצא הוא OR של שני הנשאים',
         'שני חצאי המחברים מחוברים בטור, והנשא של השני הוא הנשא הסופי, בלי שער נוסף',
-        'הסכום הסופי הוא OR של שני הסכומים החלקיים, והנשא הוא XOR שלהם',
+        'השני מחבר את Cin עם הנשא של הראשון, וה-OR מאחד את שני הסכומים החלקיים לסכום',
       ],
       correctReason: 0,
+      agreesWithVerdict: [2],
       examReason: 'חצי מחבר על A,B; חצי מחבר על הסכום ו-Cin; OR בין הנשאים',
       knowledge: `חצי מחבר: ${ltr('S = X ⊕ Y, C = XY')}. שניים כאלה נותנים ${ltr('S = A ⊕ B ⊕ Cin')}, ושני הנשאים אף פעם לא 1 יחד, ולכן OR מספיק.`,
       source: syl(4),
@@ -468,6 +499,7 @@ const newQuestions: ExamQuestion[] = [
         'רק מספר היציאות קובע את רוחב המילה, ולכן הכניסות אינן משפיעות על הגודל',
       ],
       correctReason: 0,
+      agreesWithVerdict: [2],
       examReason: 'כל כניסה נוספת מכפילה את מספר הכתובות, ולכן הגודל מוכפל',
       knowledge: `ROM שלם עם n כניסות ו-m יציאות מכיל ${ltr('2ⁿ · m')} ביטים. כניסה נוספת מכפילה את ${ltr('2ⁿ')}.`,
       source: syl(11),
@@ -497,10 +529,11 @@ const newQuestions: ExamQuestion[] = [
       isTrue: false,
       reasons: [
         'שער ה-OR מחובר רק ליציאות המפענח שמתאימות למינטרמים שבהם הפונקציה שווה 1',
-        'כל יציאה של המפענח משתתפת בכל פונקציה, כי המפענח אינו יודע איזה מינטרם נדרש',
+        'שער ה-OR מחובר ליציאות של הצירופים שבהם הפונקציה היא 0, ויציאת ה-OR עוברת מהפך, ולכן לא כל 8 היציאות נכנסות',
         'יציאות המפענח שמתאימות לאפסים של הפונקציה מחוברות דרך מהפכים, ולכן גם הן נכנסות',
       ],
       correctReason: 0,
+      agreesWithVerdict: [1],
       examReason: 'ה-OR מחובר רק ליציאות של מינטרמים שבהם הפונקציה היא 1',
       knowledge: 'כל יציאה של המפענח היא מינטרם אחד. הפונקציה היא OR של המינטרמים שלה בלבד, ולכן שאר היציאות נשארות לא מחוברות.',
       source: syl(4),
@@ -531,9 +564,10 @@ const newQuestions: ExamQuestion[] = [
       reasons: [
         'מערך ה-AND משותף לכל היציאות, ומערך ה-OR של כל יציאה בוחר אילו איברי מכפלה להכניס אליה',
         'כל יציאה ב-PLA מקבלת מערך AND משלה, ולכן איבר מכפלה שייך ליציאה אחת',
-        'האיברים ב-PLA הם מינטרמים בלבד, ומינטרם שייך תמיד ליציאה אחת',
+        'כל יציאה מקבלת עותק משלה של כל איברי המכפלה, ולכן אפשר לחבר איבר לכמה יציאות',
       ],
       correctReason: 0,
+      agreesWithVerdict: [2],
       examReason: 'מערך ה-AND משותף, ולכל יציאה מערך OR שבוחר את איברי המכפלה שלה',
       knowledge: 'PLA בנוי ממערך AND ומערך OR שניתנים לתכנות. איבר מכפלה שנוצר פעם אחת במערך ה-AND יכול להיכנס לכמה שערי OR.',
       source: syl(11),
@@ -552,19 +586,20 @@ const newQuestions: ExamQuestion[] = [
   // ---------------- topic 4 ----------------
   mk({
     id: Q('q14'), topic: 4,
-    prompt: `נתונה מערכת סדרתית עם שתי כניסות ${ltr('x1')} ו-${ltr('x2')}, שלושה דלגלגים ${ltr('y1, y2, y3')} ויציאה ${ltr('z')}. קודי המצבים נכתבים ${ltr('y1y2y3')}, ובקוד הכניסות ${ltr('x1')} הוא הביט הגבוה. מלאו את המצב הבא ואת היציאה z עבור שני המצבים 000 ו-110 בלבד, לכל ארבעת צירופי הכניסה.`,
-    a: { type: 'state-table', machine: MACHINE14, show: 'equations', fill: 'both', rows: [0, 6] },
+    prompt: `מעגל סדרתי בנוי משלושה דלגלגי D בשם A, B ו-C, שתי כניסות X ו-Y ויציאה Z, לפי המשוואות שלמטה. קוד מצב נקרא ABC, וצירוף כניסה נקרא XY. מלאו את המצב הבא ואת Z רק במצבים 011 ו-101, בכל ארבעת צירופי הכניסה.`,
+    a: { type: 'state-table', machine: MACHINE14, show: 'equations', fill: 'both', rows: [3, 5] },
     b: claim('sw-boss-q14-b', {
       text: 'המערכת הסדרתית שבסעיף א׳ היא מכונת Mealy.',
       isTrue: true,
       reasons: [
-        'משוואת היציאה z כוללת את הכניסות x1 ו-x2, ולא רק את משתני המצב',
-        'לכל מערכת עם שלושה דלגלגים יש יציאה שתלויה בכניסות',
-        'היציאה z נקבעת מהמצב הבא ולא מהמצב הנוכחי',
+        'משוואת היציאה Z כוללת את הכניסות X ו-Y, ולא רק את משתני המצב',
+        'הכניסות X ו-Y מופיעות במשוואות המצב הבא, וכל מכונה שבה הכניסה משפיעה על המעבר היא Mealy',
+        'היציאה Z נקבעת מהמצב הבא ולא מהמצב הנוכחי',
       ],
       correctReason: 0,
-      examReason: 'היציאה z תלויה גם בכניסות, לא רק בערכי הדלגלגים',
-      knowledge: `במכונת Moore היציאה תלויה במצב בלבד, ובמכונת Mealy גם בכניסה. כאן ${ltr("z = y1·x1 + y3'·x2")} כוללת כניסות.`,
+      agreesWithVerdict: [1],
+      examReason: 'היציאה Z תלויה גם בכניסות, לא רק בערכי הדלגלגים',
+      knowledge: `במכונת Moore היציאה תלויה במצב בלבד, ובמכונת Mealy גם בכניסה. כאן ${ltr("Z = A·X + C'·Y")} כוללת כניסות.`,
       source: syl(9),
     }),
     c: {
@@ -577,7 +612,11 @@ const newQuestions: ExamQuestion[] = [
       }),
       figure: srNandFigure,
     },
-    review: { room: 'sw-7-r1' },
+    review: {
+      room: 'sw-7-r1', lesson: 'sw-7-l2',
+      b: { lesson: 'sw-7-l1', room: 'sw-7-r3' },
+      c: { room: 'sw-6-r8', lesson: 'sw-6-l2' },
+    },
   }),
   mk({
     id: Q('q15'), topic: 4,
@@ -587,11 +626,12 @@ const newQuestions: ExamQuestion[] = [
       text: 'אם מחליפים את ה-D Latch ב-D Flip-Flop רגיש לקצה עולה, ומזינים אותם באותו שעון ובאותה כניסה D כמו בסעיף א׳, מתקבלת אותה צורת גל ב-Q.',
       isTrue: false,
       reasons: [
-        'ה-Latch שקוף כל זמן שהשעון 1, ולכן שינוי של D באמצע הפולס עובר ל-Q, ואילו ה-Flip-Flop דוגם רק בקצה העולה',
+        'ה-Latch שקוף כל זמן שהשעון 1 ולכן שינוי של D באמצע הפולס עובר ל-Q, ואילו ה-Flip-Flop דוגם רק בקצה',
         'שניהם דוגמים את D ברגע שהשעון משתנה, ולכן Q זהה',
-        'שני הרכיבים רגישים לרמה, אך Flip-Flop נועל את Q בקצה היורד',
+        'ה-Flip-Flop דוגם את D בקצה העולה וה-Latch דוגם אותו בקצה היורד, ולכן ה-Q של השניים מוזז בחצי מחזור בכל עמודה',
       ],
       correctReason: 0,
+      agreesWithVerdict: [2],
       examReason: 'Latch שקוף בזמן השעון 1, ו-Flip-Flop דוגם רק בקצה עולה',
       knowledge: `Latch רגיש לרמה: כל זמן ש-${ltr('Enable = 1')} היציאה עוקבת אחרי D. Flip-Flop מגיב רק ברגע הקצה ושומר את הערך עד הקצה הבא.`,
       source: syl(9),
@@ -603,7 +643,12 @@ const newQuestions: ExamQuestion[] = [
       knowledge: `כש-${ltr('T = 1')} היציאה מתהפכת בכל קצה עולה, ולכן Q משלים מחזור (0 ואז 1) בכל שני מחזורי שעון: חצי מהתדר.`,
       source: syl(9),
     }),
-    review: { room: 'sw-6-r3', lesson: 'sw-6-l3' },
+    review: {
+      room: 'sw-6-r3', lesson: 'sw-6-l3',
+      a: { room: 'sw-6-r3', lesson: 'sw-6-l2' },
+      b: { room: 'sw-6-r4', lesson: 'sw-6-l3' },
+      c: { room: 'sw-6-r6', lesson: 'sw-6-l3' },
+    },
   }),
   mk({
     id: Q('q16'), topic: 4,
@@ -618,9 +663,10 @@ const newQuestions: ExamQuestion[] = [
       reasons: [
         'אחרי איחוד המצבים השקולים נשארים 3 מצבים, ודלגלג אחד מקודד שני מצבים בלבד',
         'לכל מכונה בעלת כניסה אחת מספיק דלגלג אחד, כי הכניסה בוחרת את המצב הבא',
-        'המכונה מכילה 6 מצבים שונים, ולכן היא צריכה 6 דלגלגים',
+        'בלי לבדוק שקילות כל מצב צריך דלגלג משלו, ולכן דרושים 6 דלגלגים',
       ],
       correctReason: 0,
+      agreesWithVerdict: [2],
       examReason: 'אחרי איחוד שקולים נשארים 3 מצבים; דלגלג אחד מקודד 2 בלבד',
       knowledge: `קודם מאחדים מצבים שקולים: כאן נשארות שלוש קבוצות. k דלגלגים נותנים ${ltr('2ᵏ')} קודים, ולכן 3 מצבים דורשים 2 דלגלגים.`,
       source: syl(10),
@@ -635,15 +681,42 @@ const newQuestions: ExamQuestion[] = [
       }),
       figure: masterSlaveFigure,
     },
-    review: { room: 'sw-8-r2' },
+    review: {
+      room: 'sw-8-r2', lesson: 'sw-8-l3',
+      a: { room: 'sw-8-r9', lesson: 'sw-8-l3' },
+      b: { room: 'sw-7-r8', lesson: 'sw-7-l2' },
+      c: { room: 'sw-6-r9', lesson: 'sw-6-l3' },
+    },
+  }),
+  mk({
+    id: Q('q17'), topic: 4,
+    prompt: `מתכננים מונה מעגלי של שלושה מצבים S0, S1 ו-S2 עם כניסה X ושני דלגלגי D בשם A ו-B. בכל קצה שעון: אם ${ltr('X = 1')} המונה מתקדם (S0 ל-S1, S1 ל-S2, S2 ל-S0), ואם ${ltr('X = 0')} הוא חוזר צעד אחורה (S0 ל-S2, S2 ל-S1, S1 ל-S0). היציאה Z שווה 1 רק כשהמונה במצב S2 (מכונת Moore). הקידוד ${ltr('AB')}: ${ltr('S0 = 00')}, ${ltr('S1 = 01')}, ${ltr('S2 = 10')}, והקוד 11 אינו בשימוש. כתבו משוואות SOP מינימליות ל-DA, ל-DB ול-Z.`,
+    a: { type: 'fsm-equations', show: 'none', machine: UPDN3, ff: 'D' },
+    aNeedsOptimal: true,
+    b: claim('sw-boss-q17-b', {
+      text: `אם כותבים 0 בשורות של הקוד 11 במקום Don't Care, המשוואה המינימלית של DA במונה שבסעיף א׳ נשארת באותו מספר ליטרלים.`,
+      isTrue: q17Facts.daLits === q17Facts.daLitsNoDC,
+      reasons: [
+        `בלי Don't Care בשורה 111 האיבר של השורה 011 כבר לא מתרחב ל-${ltr('BX')}, ולכן צריך ליטרל נוסף`,
+        `כל שורה של קוד שאינו בשימוש חוסכת תמיד בדיוק ליטרל אחד בכל משוואה, ולכן בלי שתי השורות האלה DA מתארכת בשני ליטרלים`,
+        "שורות של קוד שאינו בשימוש נכנסות רק למפת היציאה Z ולא למפות של משוואות ה-D, ולכן DA לא משתנה בכלל",
+      ],
+      correctReason: 0,
+      agreesWithVerdict: [1],
+      examReason: `בלי Don't Care האיבר של 011 לא מתרחב ל-BX, ונוסף ליטרל`,
+      knowledge: `עם Don't Care: ${ltr(`DA = ${q17Facts.DA}`)} (${q17Facts.daLits} ליטרלים). בלעדיו: ${ltr(formatSOP(sop17('DA', false), V17))}, עם ${q17Facts.daLitsNoDC} ליטרלים. השורה 111 מאפשרת לצרף את 011 לזוג.`,
+      source: syl(10),
+    }),
+    c: mcq('sw-boss-q17-c', {
+      text: 'מהי משוואת ה-SOP המינימלית של DB במונה שבסעיף א׳ (הקוד 11 הוא Don\'t Care)?',
+      options: [ltr(DB17), ltr("A'X + AX'"), ltr("B'X + AX'"), ltr(q17Facts.DA), ltr("AX + A'B'X"), ltr("BX' + A'B'X")],
+      correct: 0,
+      knowledge: `B עובר ל-1 רק במעבר ל-S1: מ-S0 עם ${ltr('X = 1')} (השורה 001) ומ-S2 עם ${ltr('X = 0')} (השורה 100). עם Don't Care בשורה 110, השורה 100 מתרחבת ל-${ltr("AX'")}.`,
+      source: syl(10),
+    }),
+    review: { lesson: 'sw-8-l1', room: 'sw-8-r5', b: { room: 'sw-8-r6', lesson: 'sw-8-l1' } },
   }),
 ]
 
-/** Moves the right reason to `pos` (the exam shows reasons in source order, so it must not always be first). */
-const withReasonAt = (b: ExamQuestion['b'], pos: number): ExamQuestion['b'] => {
-  const right = b.reasons[b.correctReason]
-  const others = b.reasons.filter((_, i) => i !== b.correctReason)
-  others.splice(pos, 0, right)
-  return { ...b, reasons: others, correctReason: pos }
-}
-export const bossBank: ExamQuestion[] = [...sampleBank, ...newQuestions].map((q, i) => ({ ...q, b: withReasonAt(q.b, (i + 1) % 3) }))
+/** The exam shows part ב's reasons in a seeded shuffled order (exam.reasonOrder), so source order does not matter. */
+export const bossBank: ExamQuestion[] = [...sampleBank, ...newQuestions]
