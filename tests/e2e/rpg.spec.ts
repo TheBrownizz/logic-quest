@@ -57,9 +57,10 @@ test('pick a class → solve → level up → buy → equip → sell → switch 
   await expect(page.getByTestId('rpg-level')).toHaveText('7')
   await shot(page, 'header', { x: 0, y: 0, width: 1280, height: 64 })
 
-  // a solve: a toast with the XP and coins, and the level-up dialog
+  // a solve: the celebration shows the XP and coins (no duplicate toast, motion Task 2), and the level-up dialog
   await solveFirstRoom(page)
-  await expect(page.getByTestId('rpg-toast')).toContainText('+140') // 50 for the room, 2 × 45 for its stars
+  await expect(page.getByTestId('solve-celebration')).toHaveAttribute('data-gain-xp', '140') // 50 for the room, 2 × 45 for its stars
+  await expect(page.getByTestId('rpg-toast')).toHaveCount(0)
   const lu = page.getByTestId('levelup')
   await expect(lu).toBeVisible()
   await expect(lu).toContainText('8')

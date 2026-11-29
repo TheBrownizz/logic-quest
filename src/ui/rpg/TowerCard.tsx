@@ -10,7 +10,7 @@ const TowerThumb = lazy(() => import('./TowerThumb'))
 export function TowerCard() {
   const { state, save } = useRpg()
   return (
-    <a className="world-card rpg-tower-card" href={hrefs.tower} data-testid="tower-card">
+    <a className="world-card rpg-tower-card" href={hrefs.tower} data-testid="tower-card" data-stagger-item="">
       <span className="rpg-thumb" aria-hidden="true"><Suspense fallback={null}><TowerThumb /></Suspense></span>
       <span className="world-name">המגדל שלי</span>
       <span className="muted">{state.cls.tower} · רמה <span className="mono">{state.level}</span></span>

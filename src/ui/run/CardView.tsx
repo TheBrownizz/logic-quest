@@ -1,5 +1,11 @@
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { Card } from '../../content/types'
+import { useMotionReduced } from '../motion/reduced'
+import { cssEase, dur, ease, ms } from '../motion/tokens'
+import type { ReactNode } from 'react'
+import { useShake } from '../motion/useShake'
+import { enter, play } from '../motion/waapi'
+import { flipIn } from '../rpg/feel'
 import { useSave } from '../save'
 import { Prose } from '../Prose'
 
@@ -16,21 +22,51 @@ export function FlagButton({ id }: { id: string }) {
   )
 }
 
-export function Reveal({ card, correct, examReason }: { card: Card; correct: boolean; examReason?: string }) {
+/** A claim's reasons, rising in once the verdict is chosen. */
+function Reasons({ label, children }: { label: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const reduced = useMotionReduced()
+  useLayoutEffect(() => {
+    const a = enter(ref.current, { y: 8, reduced })
+    return () => a?.cancel()
+  }, [])
+  return <div className="reasons" role="group" aria-label={label} ref={ref}>{children}</div>
+}
+
+/** The knowledge card a mistake earns, turning over as it appears. */
+function KnowledgeCard({ card }: { card: Card }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const reduced = useMotionReduced()
+  useLayoutEffect(() => {
+    const a = flipIn(ref.current, { delay: 0.12, reduced })
+    return () => a?.cancel()
+  }, [])
   return (
-    <div className={`reveal ${correct ? 'good' : 'bad'}`} data-testid="reveal" role="status">
+    <div className="knowledge flip" data-testid="knowledge" ref={ref}>
+      <span className="k-label">קלף ידע חדש</span>
+      <Prose as="p" text={card.knowledge} />
+      <Prose className="source muted" text={card.source} />
+    </div>
+  )
+}
+
+export function Reveal({ card, correct, examReason }: { card: Card; correct: boolean; examReason?: string }) {
+  // the verdict lands: a wrong one shakes (no red flash), a right one rises in
+  const [ref, shake] = useShake<HTMLDivElement>()
+  const reduced = useMotionReduced()
+  useLayoutEffect(() => {
+    if (!correct) { shake(); return }
+    const a = enter(ref.current, { y: 6, reduced, scale: 0.98 })
+    return () => a?.cancel()
+  }, [])
+  return (
+    <div className={`reveal ${correct ? 'good' : 'bad'}`} data-testid="reveal" role="status" ref={ref}>
       <p className="v-label">{correct ? 'נכון!' : 'לא נכון'}</p>
       {card.kind === 'claim' && <p className="truth">{card.isTrue ? 'הטענה נכונה' : 'הטענה לא נכונה'}</p>}
       {examReason && (
         <p className="exam"><b>ככה כותבים במבחן:</b> <Prose text={examReason} /></p>
       )}
-      {!correct && (
-        <div className="knowledge flip" data-testid="knowledge">
-          <span className="k-label">קלף ידע חדש</span>
-          <Prose as="p" text={card.knowledge} />
-          <Prose className="source muted" text={card.source} />
-        </div>
-      )}
+      {!correct && <KnowledgeCard card={card} />}
     </div>
   )
 }
@@ -60,8 +96,20 @@ export function CardView({ card, order, onReveal, onNext }: {
     onReveal(card.kind === 'claim' ? verdict === card.isTrue && i === card.correctReason : i === card.correct)
   }
 
+  // a new card is dealt (CardView is keyed by the card): it rises in with a slight tilt
+  const cardRef = useRef<HTMLElement>(null)
+  const reduced = useMotionReduced()
+  useLayoutEffect(() => {
+    const el = cardRef.current
+    if (!el) return
+    const a = reduced
+      ? enter(el, { reduced })
+      : play(el, [{ opacity: 0, transform: 'translateY(14px) rotate(-1deg)' }, { opacity: 1, transform: 'none' }], { duration: ms(dur.slow), easing: cssEase(ease.out), fill: 'backwards' })
+    return () => a?.cancel()
+  }, [])
+
   return (
-    <article className="run-card" data-kind={card.kind}>
+    <article className="run-card" data-kind={card.kind} ref={cardRef}>
       <div className="card-top"><span className="run-kind">{card.kind === 'claim' ? 'טענה' : 'שאלה'}</span><FlagButton id={card.id} /></div>
       <Prose as="p" className="card-text" text={card.text} />
 
@@ -76,7 +124,7 @@ export function CardView({ card, order, onReveal, onNext }: {
             ))}
           </div>
           {verdict !== null && (
-            <div className="reasons" role="group" aria-label="הנימוק">
+            <Reasons label="הנימוק">
               <p className="muted step">למה?</p>
               {order.map(i => (
                 <button key={i} type="button" data-testid={`opt-${i}`} disabled={revealed} onClick={() => pick(i)}
@@ -84,7 +132,7 @@ export function CardView({ card, order, onReveal, onNext }: {
                   <Prose text={card.reasons[i]} />
                 </button>
               ))}
-            </div>
+            </Reasons>
           )}
         </>
       ) : (

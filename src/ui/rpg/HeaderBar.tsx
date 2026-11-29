@@ -1,8 +1,12 @@
+import { useLayoutEffect, useRef } from 'react'
 import { levelFor, xpFor } from '../../rpg/derive'
+import { useMotionReduced } from '../motion/reduced'
+import { cssEase, dist, dur, ease, ms, reducedFade } from '../motion/tokens'
+import { bump, play } from '../motion/waapi'
 import { useFlyTarget } from '../motion/flyBus'
 import { useCountUp } from '../motion/CountUp'
 import { hrefs } from '../router'
-import { levelStartXp, useRpg } from './RpgContext'
+import { levelStartXp, TOAST_MS, useRpg, type Toast } from './RpgContext'
 
 /** A coin: an amber disc (decorative). */
 export function Coin({ size = 16 }: { size?: number }) {
@@ -56,13 +60,42 @@ export function Toasts() {
   const { toasts } = useRpg()
   return (
     <div className="rpg-toasts" aria-live="polite">
-      {toasts.map(t => (
-        <div key={t.id} className="rpg-toast" data-testid="rpg-toast">
-          {t.xp > 0 && <span><span className="mono">+{t.xp}</span> ניסיון</span>}
-          {t.xp > 0 && t.coins > 0 && <span className="rpg-toast-sep" aria-hidden="true">·</span>}
-          {t.coins > 0 && <span className="rpg-toast-coins"><Coin size={14} /><span className="mono">+{t.coins}</span> מטבעות</span>}
-        </div>
-      ))}
+      {toasts.map(t => <ToastView key={t.id} t={t} />)}
+    </div>
+  )
+}
+
+/**
+ * One toast, in the motion language: it rises in, bumps when a gain merges into it, and fades out just before
+ * RpgContext removes it (TOAST_MS). Reduced motion: short fades only.
+ */
+function ToastView({ t }: { t: Toast }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const reduced = useMotionReduced()
+  useLayoutEffect(() => {
+    const el = ref.current
+    const fade = ms(reduced ? reducedFade.duration : dur.base)
+    const a = reduced
+      ? play(el, [{ opacity: 0 }, { opacity: 1 }], { duration: fade, fill: 'backwards' })
+      : play(el, [{ opacity: 0, transform: `translateY(${dist.rise + 4}px) scale(.92)` }, { opacity: 1, transform: 'none' }], { duration: ms(dur.base), easing: cssEase(ease.out), fill: 'backwards' })
+    const out = play(el, [{ opacity: 1 }, { opacity: 0 }], { duration: fade, delay: Math.max(0, TOAST_MS - fade - 40), fill: 'forwards' })
+    return () => { a?.cancel(); out?.cancel() }
+  }, [])
+  // a gain merged into this toast: a quick bump (new input wins: the previous bump is cancelled)
+  const total = t.xp + t.coins
+  const seen = useRef(total)
+  const last = useRef<Animation | null>(null)
+  useLayoutEffect(() => {
+    if (seen.current === total) return
+    seen.current = total
+    last.current?.cancel()
+    last.current = reduced ? null : bump(ref.current)
+  }, [total, reduced])
+  return (
+    <div ref={ref} className="rpg-toast" data-testid="rpg-toast">
+      {t.xp > 0 && <span><span className="mono">+{t.xp}</span> ניסיון</span>}
+      {t.xp > 0 && t.coins > 0 && <span className="rpg-toast-sep" aria-hidden="true">·</span>}
+      {t.coins > 0 && <span className="rpg-toast-coins"><Coin size={14} /><span className="mono">+{t.coins}</span> מטבעות</span>}
     </div>
   )
 }
