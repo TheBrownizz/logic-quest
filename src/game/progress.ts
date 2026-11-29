@@ -24,8 +24,17 @@ export interface SaveData {
    * lessons are added to the stage later. Optional in stored saves; loaded as [].
    */
   openStages: string[]
+  /** When this save was last written (ms since epoch); 0 if unknown. Set by `LocalProgressStore.save`. Used to pick the newer side when merging. */
+  savedAt?: number
+  /**
+   * Reset generation, 0 by default. An explicit reset while signed in bumps it; merging two saves with different
+   * generations takes the higher one wholesale, so a reset reaches every device and old progress can't flow back.
+   */
+  resetGen?: number
 }
 export interface ProgressStore {
+  /** The storage key of a local store (per-owner), when it has one; used to react to other tabs' writes. */
+  readonly storageKey?: string
   load(): SaveData
   /** The stored save if another writer (another tab) changed it since this store last read or wrote it; else `fallback`. */
   latest(fallback: SaveData): SaveData
@@ -40,7 +49,25 @@ export const SAVE_KEY = 'logic-quest-save'
 export const BACKUP_KEY = 'logic-quest-save-backup'
 
 export function emptySave(): SaveData {
-  return { version: 1, rooms: {}, chips: {}, drafts: {}, knowledge: [], bestRun: {}, flagged: [], helped: {}, lessons: {}, openStages: [] }
+  return { version: 1, rooms: {}, chips: {}, drafts: {}, knowledge: [], bestRun: {}, flagged: [], helped: {}, lessons: {}, openStages: [], savedAt: 0, resetGen: 0 }
+}
+
+/** Fields that say nothing about what the player did (so they never count as progress). */
+const META_FIELDS: (keyof SaveData)[] = ['version', 'savedAt', 'resetGen']
+
+function nonEmpty(v: unknown): boolean {
+  if (Array.isArray(v)) return v.length > 0
+  if (typeof v === 'object' && v !== null) return Object.values(v).some(nonEmpty)
+  return v !== undefined && v !== null
+}
+
+/**
+ * True when the save holds anything the player earned or made. Derived from the save's own fields (every key of
+ * `emptySave()` except the metadata ones), so a field added later (e.g. exam attempts) counts without a list to update.
+ */
+export function hasProgress(d: SaveData): boolean {
+  const rec = d as unknown as Record<string, unknown>
+  return Object.keys(rec).filter(k => !META_FIELDS.includes(k as keyof SaveData)).some(k => nonEmpty(rec[k]))
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -58,6 +85,9 @@ function filterEntries<T>(o: Record<string, unknown>, ok: (v: unknown, key: stri
   return Object.fromEntries(Object.entries(o).filter(([k, x]) => ok(x, k))) as Record<string, T>
 }
 
+const canonLesson = (l: LessonProgress): LessonProgress => (l.done && l.skipped === true || l.skipped === undefined ? l : (({ skipped: _s, ...rest }) => rest)(l))
+const uniq = (a: string[]): string[] => [...new Set(a)]
+
 const validLesson = (v: unknown): v is LessonProgress =>
   isObj(v) && typeof v.stepId === 'string' && typeof v.done === 'boolean' &&
   (v.skipped === undefined || typeof v.skipped === 'boolean') &&
@@ -67,6 +97,8 @@ const validLesson = (v: unknown): v is LessonProgress =>
 const validChipEntry = (v: unknown, key: string): v is Chip => validChip(v) && v.name === key
 
 /** Validates a parsed value as a version-1 save, filling missing fields with empty defaults. */
+export function parseSave(v: unknown): SaveData | null { return normalize(v) }
+
 function normalize(v: unknown): SaveData | null {
   if (!isObj(v) || v.version !== 1) return null
   const e = emptySave()
@@ -80,16 +112,28 @@ function normalize(v: unknown): SaveData | null {
   if (!isObj(chips) || !isObj(drafts)) return null
   if (!isStrArr(knowledge) || !isStrArr(flagged)) return null
   const helped = isObj(v.helped) ? filterEntries(v.helped, (x): x is true => x === true) : {}
-  const lessons = isObj(v.lessons) ? filterEntries(v.lessons, validLesson) : {}
+  const lessons = isObj(v.lessons) ? Object.fromEntries(Object.entries(filterEntries(v.lessons, validLesson)).map(([k, l]) => [k, canonLesson(l)])) : {}
   const openStages = Array.isArray(v.openStages) ? [...new Set(v.openStages.filter((x): x is string => typeof x === 'string'))] : []
-  if (!isObj(bestRun) || !Object.values(bestRun).every(n => typeof n === 'number')) return null
-  return { version: 1, rooms: rooms as SaveData['rooms'], chips: filterEntries(chips, validChipEntry), drafts: filterEntries(drafts, validCircuit), knowledge, bestRun: bestRun as SaveData['bestRun'], flagged, helped, lessons, openStages }
+  if (!isObj(bestRun) || !Object.values(bestRun).every(n => typeof n === 'number' && Number.isFinite(n))) return null
+  const savedAt = typeof v.savedAt === 'number' && Number.isFinite(v.savedAt) ? v.savedAt : 0
+  const resetGen = typeof v.resetGen === 'number' && Number.isInteger(v.resetGen) && v.resetGen >= 0 ? v.resetGen : 0
+  return { ...v, version: 1, savedAt, resetGen, rooms: rooms as SaveData['rooms'], chips: filterEntries(chips, validChipEntry), drafts: filterEntries(drafts, validCircuit), knowledge: uniq(knowledge), bestRun: bestRun as SaveData['bestRun'], flagged: uniq(flagged), helped, lessons, openStages }
 }
+
+export interface LocalStoreOptions { key?: string; storage?: Storage }
 
 export class LocalProgressStore implements ProgressStore {
   /** The raw value this store last read or successfully wrote; a different stored value came from elsewhere. */
   private lastRaw: string | null | undefined
-  constructor(private storage?: Storage) {}
+  private storage?: Storage
+  private key: string
+  get storageKey(): string { return this.key }
+  /** `new LocalProgressStore()` is today's guest store. A per-owner store passes its own `key`; its backup lives under `<key>-backup`. */
+  constructor(opts: LocalStoreOptions | Storage = {}) {
+    const o: LocalStoreOptions = typeof (opts as Storage).getItem === 'function' ? { storage: opts as Storage } : opts as LocalStoreOptions
+    this.storage = o.storage
+    this.key = o.key ?? SAVE_KEY
+  }
 
   private store(): Storage | undefined {
     if (this.storage) return this.storage
@@ -99,7 +143,7 @@ export class LocalProgressStore implements ProgressStore {
   load(): SaveData {
     let raw: string | null | undefined
     try {
-      raw = this.store()?.getItem(SAVE_KEY)
+      raw = this.store()?.getItem(this.key)
       this.lastRaw = raw
       if (!raw) return emptySave()
       const d = normalize(JSON.parse(raw))
@@ -109,17 +153,19 @@ export class LocalProgressStore implements ProgressStore {
     return emptySave()
   }
 
+  private get backupKey(): string { return this.key === SAVE_KEY ? BACKUP_KEY : `${this.key}-backup` }
+
   /** Keeps the unreadable raw save once, so a later save() can't destroy the user's data. */
   private backup(raw: string): void {
     try {
       const st = this.store()
-      if (st && !st.getItem(BACKUP_KEY)) st.setItem(BACKUP_KEY, raw)
+      if (st && !st.getItem(this.backupKey)) st.setItem(this.backupKey, raw)
     } catch { /* ignore */ }
   }
 
   latest(fallback: SaveData): SaveData {
     let raw: string | null | undefined
-    try { raw = this.store()?.getItem(SAVE_KEY) } catch { return fallback }
+    try { raw = this.store()?.getItem(this.key) } catch { return fallback }
     if (!raw || raw === this.lastRaw) return fallback
     let d: SaveData | null = null
     try { d = normalize(JSON.parse(raw)) } catch { /* unreadable */ }
@@ -133,7 +179,7 @@ export class LocalProgressStore implements ProgressStore {
     try {
       const st = this.store()
       if (!st) return
-      st.setItem(SAVE_KEY, raw)
+      st.setItem(this.key, raw)
       this.lastRaw = raw
     } catch { /* quota or blocked storage: ignore */ }
   }
@@ -156,7 +202,7 @@ export class LocalProgressStore implements ProgressStore {
  * `current` is this tab's in-memory save, used when storage has nothing newer (or can't be read).
  */
 export function applyUpdate(store: ProgressStore, current: SaveData, fn: (d: SaveData) => SaveData): SaveData {
-  const next = fn(store.latest(current))
+  const next = { ...fn(store.latest(current)), savedAt: Date.now() }
   store.save(next)
   return next
 }
