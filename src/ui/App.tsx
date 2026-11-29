@@ -13,7 +13,10 @@ import { AccountButton } from './account/AccountButton'
 import { GuestNudge } from './account/GuestNudge'
 import { PrivacyPage } from './PrivacyPage'
 import { worlds } from './worlds'
+import { HeaderBar, Toasts } from './rpg/HeaderBar'
+import { RpgProvider, useRpg } from './rpg/RpgContext'
 import './theme.css'
+import './rpg/rpg.css'
 
 /** The lesson player pulls in every step view and widget, so it loads on first use (the catalog stays eager). */
 const LessonScreen = lazy(() => import('./lessons/LessonScreen').then(m => ({ default: m.LessonScreen })))
@@ -24,6 +27,22 @@ const ExamScreen = lazy(() => import('./exam/ExamScreen').then(m => ({ default: 
 
 /** A lab room pulls in every puzzle view, the circuit editor and the schematics, so it also loads on first use. */
 const LabRoom = lazy(() => import('./lab/LabRoom').then(m => ({ default: m.LabRoom })))
+
+/** The tower, the profile and the RPG dialogs carry every class's art, so they load on first use too. */
+const TowerScreen = lazy(() => import('./rpg/TowerScreen').then(m => ({ default: m.TowerScreen })))
+const ProfileScreen = lazy(() => import('./rpg/ProfileScreen').then(m => ({ default: m.ProfileScreen })))
+const RpgOverlays = lazy(() => import('./rpg/RpgOverlays'))
+
+function TowerFallback() {
+  return <p className="muted" role="status" style={{ textAlign: 'center', padding: '48px 16px' }}>טוען את המגדל…</p>
+}
+
+/** The welcome, a level-up or the class picker, once one is due (their chunk loads then). */
+function RpgDialogs() {
+  const { welcome, levelUp, picker } = useRpg()
+  if (!welcome && !levelUp && !picker) return null
+  return <Suspense fallback={null}><RpgOverlays /></Suspense>
+}
 
 function RoomFallback() {
   return <p className="muted" role="status" style={{ textAlign: 'center', padding: '48px 16px' }}>טוען את החדר…</p>
@@ -50,6 +69,8 @@ function Screen() {
     case 'boss': return <Suspense fallback={<ExamFallback />}><BossScreen /></Suspense>
     case 'exam': return <Suspense fallback={<ExamFallback />}><ExamScreen key={r.mode} mode={r.mode} /></Suspense>
     case 'privacy': return <PrivacyPage />
+    case 'tower': return <Suspense fallback={<TowerFallback />}><TowerScreen /></Suspense>
+    case 'profile': return <Suspense fallback={<TowerFallback />}><ProfileScreen /></Suspense>
     default: return <NotFound />
   }
 }
@@ -64,7 +85,7 @@ const rememberAll = (d: SaveData): SaveData => worlds.reduce((acc, w) => (w.worl
 function OpenStagesKeeper() {
   const [save, update] = useSave()
   useEffect(() => {
-    if (rememberAll(save) !== save) update(rememberAll)
+    if (rememberAll(save) !== save) update(rememberAll, { quiet: true }) // bookkeeping, not an achievement
   }, [save, update])
   return null
 }
@@ -73,18 +94,23 @@ export function App({ store }: { store?: ProgressStore }) {
   const [menu, setMenu] = useState(false)
   return (
     <AccountProvider store={store}>
-      <OpenStagesKeeper />
-      <header className="topbar">
-        <a className="brand mono" href={hrefs.map}>Logic<span className="accent">Quest</span></a>
-        <nav className="row">
-          <a className="btn ghost" href={hrefs.collection}>אוסף</a>
-          <button className="btn ghost" onClick={() => setMenu(true)}>שמירה</button>
-          <AccountButton />
-        </nav>
-      </header>
-      <GuestNudge />
-      <main className="main"><Screen /></main>
-      {menu && <SaveMenu onClose={() => setMenu(false)} />}
+      <RpgProvider>
+        <OpenStagesKeeper />
+        <header className="topbar">
+          <a className="brand mono" href={hrefs.map}>Logic<span className="accent">Quest</span></a>
+          <HeaderBar />
+          <nav className="row">
+            <a className="btn ghost" href={hrefs.collection}>אוסף</a>
+            <button className="btn ghost" onClick={() => setMenu(true)}>שמירה</button>
+            <AccountButton />
+          </nav>
+        </header>
+        <GuestNudge />
+        <main className="main"><Screen /></main>
+        {menu && <SaveMenu onClose={() => setMenu(false)} />}
+        <Toasts />
+        <RpgDialogs />
+      </RpgProvider>
     </AccountProvider>
   )
 }

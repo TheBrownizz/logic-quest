@@ -9,8 +9,10 @@ type Row = { data: SaveData; rev: number }
 const server = new Map<string, Row>()
 const deleted = new Set<string>()
 
-async function device(browser: Browser): Promise<{ ctx: BrowserContext; page: Page }> {
+async function device(browser: Browser, opts: { rpgPopups?: boolean } = {}): Promise<{ ctx: BrowserContext; page: Page }> {
   const ctx = await browser.newContext()
+  // the config's storageState turns the RPG dialogs off; a test about them turns them back on
+  if (opts.rpgPopups) await ctx.addInitScript(() => localStorage.removeItem('lq-ui:rpg-popups'))
   await ctx.exposeBinding('__lqsrv', (_src, op: string, a: any) => {
     const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v))
     if (op === 'select') { const r = server.get(a.id); return { data: r ? clone(r) : null, error: null } }
@@ -153,5 +155,39 @@ test('guest -> attach -> second device -> reset -> sign-out -> delete', async ({
   await expect(A.page.getByRole('button', { name: 'התחברות עם Google' }).first()).toBeVisible()
   await expect(A.page.getByText('החשבון כבר לא זמין')).toBeVisible()
   await expect(A.page.getByLabel(/^החשבון של/)).toHaveCount(0)
+  await A.ctx.close(); await B.ctx.close()
+})
+
+test('RPG: a purchase on one device appears on the other, with no toast or dialog storm on sync', async ({ browser }) => {
+  test.setTimeout(90_000)
+  server.clear(); deleted.clear()
+  const A = await device(browser, { rpgPopups: true })
+  const rich: SaveData = { ...withLessonsDone(emptySave()), bestRun: { 'sw-1-numbers': 4000, 'sw-2-arith': 4000 }, savedAt: 1000 }
+  await A.page.addInitScript(([k, s]) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem(k, s); sessionStorage.setItem('seeded', '1') } }, ['logic-quest-save', JSON.stringify(rich)] as const)
+  await A.page.goto('/#/collection')
+  await A.page.getByTestId('welcome').getByRole('button', { name: 'סגירה' }).click()
+  await signIn(A.page)
+  await A.page.getByRole('dialog', { name: 'לצרף את ההתקדמות מהמכשיר הזה לחשבון?' }).getByRole('button', { name: 'צרף', exact: true }).click()
+  await expect(badge(A.page)).toHaveAttribute('data-status', 'synced')
+  await expect(A.page.getByTestId('rpg-toast')).toHaveCount(0) // attaching is not an achievement
+  await expect(A.page.getByTestId('levelup')).toHaveCount(0)
+  await A.page.goto('/#/tower')
+  await A.page.getByTestId('open-shop').click()
+  await A.page.getByTestId('shop').getByRole('button', { name: /קנייה: טלסקופ/ }).click()
+  await A.page.keyboard.press('Escape')
+  await expect.poll(() => server.get('u1')?.data.rpg?.purchases.map(p => p.itemId) ?? []).toEqual(['theorist.telescope'])
+  const balanceA = await A.page.getByTestId('tower-balance').textContent()
+
+  const B = await device(browser, { rpgPopups: true })
+  await B.page.goto('/#/collection')
+  await signIn(B.page)
+  await expect(badge(B.page)).toHaveAttribute('data-status', 'synced')
+  await B.page.goto('/#/tower')
+  await expect(B.page.locator('[data-slot="sig6"][data-item="theorist.telescope"]')).toHaveCount(1)
+  await expect(B.page.getByTestId('tower-balance')).toHaveText(balanceA!)
+  await B.page.waitForTimeout(500)
+  await expect(B.page.getByTestId('rpg-toast')).toHaveCount(0)
+  await expect(B.page.getByTestId('levelup')).toHaveCount(0)
+  await expect(B.page.getByTestId('welcome')).toHaveCount(0)
   await A.ctx.close(); await B.ctx.close()
 })

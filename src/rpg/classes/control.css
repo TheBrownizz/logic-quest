@@ -1,0 +1,71 @@
+/* control: the class palette (spec 5.4), for both themes. Owned by this class's art task. */
+:root {
+  --rpg-control-primary: #5a5f4a;
+  --rpg-control-secondary: #c27a2c;
+  --rpg-control-accent: #ffd23f;
+  --rpg-control-glow: #5cf0a0;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --rpg-control-primary: #a3a88f;
+    --rpg-control-secondary: #d48f45;
+    --rpg-control-accent: #c99a00;
+    --rpg-control-glow: #18b56a;
+  }
+}
+
+/* background: the overhead trolley rolls the length of the rail and back */
+.rpg-animate .rpg-control-trolley { animation: rpg-control-roll 22s ease-in-out infinite; }
+@keyframes rpg-control-roll { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(80px); } }
+
+/* bode plot: a test frequency sweeps from low to high */
+.rpg-animate .rpg-control-sweep { animation: rpg-control-sweep 7s ease-in-out infinite; }
+@keyframes rpg-control-sweep { 0% { transform: translateX(0); opacity: 0; } 8% { opacity: 1; } 90% { opacity: 1; } 100% { transform: translateX(80px); opacity: 0; } }
+
+/* block diagram: a signal packet runs round the loop, forward then back through the feedback path */
+.rpg-control-packet { stroke-dasharray: 7 93; stroke-dashoffset: 0; }
+.rpg-animate .rpg-control-packet { animation: rpg-control-packet 4s linear infinite; }
+@keyframes rpg-control-packet { from { stroke-dashoffset: 7; } to { stroke-dashoffset: -93; } }
+
+/* robot arm: shoulder and elbow swing the workpiece down and back; the wrist counter-rotates to keep the gripper pointing down */
+.rpg-animate .rpg-control-shoulder { animation: rpg-control-shoulder 6s ease-in-out infinite; }
+.rpg-animate .rpg-control-elbow { animation: rpg-control-elbow 6s ease-in-out infinite; }
+.rpg-animate .rpg-control-wrist { animation: rpg-control-wrist 6s ease-in-out infinite; }
+@keyframes rpg-control-shoulder { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(16deg); } }
+@keyframes rpg-control-elbow { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(14deg); } }
+@keyframes rpg-control-wrist { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-30deg); } }
+
+/* pendulum: the cart drives along the rail (gx: 2 right, 1 down on screen) and the pole leans toward its acceleration, i.e. against its displacement */
+.rpg-animate .rpg-control-cart { animation: rpg-control-cart 7s ease-in-out infinite; }
+.rpg-animate .rpg-control-pole { animation: rpg-control-lean 7s ease-in-out infinite; }
+@keyframes rpg-control-cart { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(13px, 6.5px); } 75% { transform: translate(-13px, -6.5px); } }
+@keyframes rpg-control-lean { 0%, 100% { transform: rotate(0deg); } 25% { transform: rotate(-5deg); } 75% { transform: rotate(5deg); } }
+
+/* drone: the propellers spin in the horizontal plane */
+.rpg-animate .rpg-control-prop { animation: rpg-control-spin .7s linear infinite; }
+@keyframes rpg-control-spin { to { transform: rotate(360deg); } }
+
+/* conveyor: crates ride the belt along +gx (2 right, 1 down on screen), appearing and leaving at the ends */
+.rpg-animate .rpg-control-crate { animation: rpg-control-ride 5.2s linear infinite; }
+@keyframes rpg-control-ride { 0% { transform: translate(0, 0); opacity: 0; } 8% { opacity: 1; } 92% { opacity: 1; } 100% { transform: translate(38px, 19px); opacity: 0; } }
+
+/* the dog: idle wags its tail and blinks; react tilts its head, flicks an ear and hops; celebrate wags fast, hops and sparkles */
+.rpg-control-dog-sparks { opacity: 0; }
+.is-celebrate .rpg-control-dog-sparks { opacity: 1; }
+.rpg-control-dog-head, .rpg-control-dog-hop, .rpg-control-dog-eyes, .rpg-control-dog-ear-l, .rpg-control-dog-ear-r { transform-box: fill-box; }
+.rpg-control-dog-tail { transform-origin: 78px 88px; }
+.rpg-animate .rpg-control-dog-tail { animation: rpg-control-wag 1.6s ease-in-out infinite; }
+.rpg-animate .is-celebrate .rpg-control-dog-tail { animation-duration: .4s; }
+@keyframes rpg-control-wag { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(10deg); } }
+.rpg-animate .rpg-control-dog-eyes { animation: rpg-control-blink 5s infinite; transform-origin: 50% 50%; }
+@keyframes rpg-control-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+.rpg-animate .is-react .rpg-control-dog-head { animation: rpg-control-tilt 1.2s ease-in-out; transform-origin: 50% 95%; }
+@keyframes rpg-control-tilt { 0%, 100% { transform: rotate(0deg); } 30% { transform: rotate(-14deg); } 65% { transform: rotate(9deg); } }
+.rpg-animate .is-react .rpg-control-dog-ear-l { animation: rpg-control-flick 1.2s ease-in-out; transform-origin: 100% 0%; }
+@keyframes rpg-control-flick { 0%, 100% { transform: rotate(0deg); } 40% { transform: rotate(14deg); } }
+.rpg-animate .is-react .rpg-control-dog-hop { animation: rpg-control-hop .6s ease-out 2; }
+@keyframes rpg-control-hop { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-7px); } }
+.rpg-animate .is-celebrate .rpg-control-dog-hop { animation: rpg-control-hop .7s ease-out infinite; }
+.rpg-animate .is-celebrate .rpg-control-dog-sparks path { animation: rpg-control-twinkle .8s ease-in-out infinite; }
+.rpg-animate .is-celebrate .rpg-control-dog-sparks path:nth-child(2n) { animation-delay: -.4s; }
+@keyframes rpg-control-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }

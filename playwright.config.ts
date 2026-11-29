@@ -8,6 +8,10 @@ declare const process: { env: Record<string, string | undefined> }
 const port = Number(process.env.E2E_PORT ?? 4173)
 const fakePort = Number(process.env.E2E_PORT_FAKE ?? port + 1)
 
+// The RPG layer's dialogs (welcome, class picker, level-up) would cover other suites' clicks: every suite starts
+// with them off (lq-ui:rpg-popups, see ui/rpg/RpgContext.tsx). rpg.spec.ts turns them back on.
+const quiet = (origin: string) => ({ cookies: [], origins: [{ origin, localStorage: [{ name: 'lq-ui:rpg-popups', value: 'off' }] }] })
+
 export default defineConfig({
   testDir: 'tests/e2e',
   webServer: [
@@ -23,7 +27,7 @@ export default defineConfig({
     },
   ],
   projects: [
-    { name: 'guest', testIgnore: /(^|\/)(accounts|xdevice)\.spec\.ts$/, use: { baseURL: `http://localhost:${port}` } },
-    { name: 'accounts', testMatch: /(^|\/)(accounts|xdevice)\.spec\.ts$/, use: { baseURL: `http://localhost:${fakePort}` } },
+    { name: 'guest', testIgnore: /(^|\/)(accounts|xdevice)\.spec\.ts$/, use: { baseURL: `http://localhost:${port}`, storageState: quiet(`http://localhost:${port}`) } },
+    { name: 'accounts', testMatch: /(^|\/)(accounts|xdevice)\.spec\.ts$/, use: { baseURL: `http://localhost:${fakePort}`, storageState: quiet(`http://localhost:${fakePort}`) } },
   ],
 })

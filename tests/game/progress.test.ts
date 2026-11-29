@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { LocalProgressStore, applyUpdate, emptySave, hasProgress, type SaveData } from '../../src/game/progress'
 import { recordExam } from '../../src/game/exam'
+import { raiseFloors } from '../../src/rpg/derive'
 
 function fake(init: Record<string, string> = {}, throws = false): Storage {
   const m = { ...init }
@@ -20,7 +21,7 @@ describe('LocalProgressStore', () => {
   })
   it('load: fills missing fields of v1', () => {
     const s = new LocalProgressStore(fake({ 'logic-quest-save': '{"version":1,"knowledge":["a"]}' })).load()
-    expect(s).toEqual({ ...emptySave(), knowledge: ['a'] })
+    expect(s).toEqual(raiseFloors({ ...emptySave(), knowledge: ['a'] })) // the RPG floors follow what the save shows
   })
   it('load failure backs up the raw value once, never overwriting', () => {
     const st = fake({ 'logic-quest-save': '{oops' })
@@ -45,7 +46,7 @@ describe('LocalProgressStore', () => {
     const json = a.exportJSON(d) // nothing stored: the in-memory save is exported
     expect(st.getItem('logic-quest-save')).toBeNull()
     const b = new LocalProgressStore(st)
-    expect(b.importJSON(json)).toEqual({ ok: true, data: d })
+    expect(b.importJSON(json)).toEqual({ ok: true, data: raiseFloors(d) })
     expect(st.getItem('logic-quest-save')).toBeNull()
   })
   it('import drops chip entries stored under a key other than the chip name', () => {
@@ -61,7 +62,7 @@ describe('LocalProgressStore', () => {
     expect(s.importJSON('{"version":1,"rooms":5}').ok).toBe(false)
   })
   it('SaveData has no run field', () => {
-    expect(Object.keys(emptySave()).sort()).toEqual(['bestRun', 'chips', 'drafts', 'exams', 'flagged', 'helped', 'knowledge', 'lessons', 'openStages', 'resetGen', 'rooms', 'savedAt', 'version'])
+    expect(Object.keys(emptySave()).sort()).toEqual(['bestRun', 'chips', 'drafts', 'exams', 'flagged', 'helped', 'knowledge', 'lessons', 'openStages', 'resetGen', 'rooms', 'rpg', 'savedAt', 'version'])
   })
   it('drops bad chips/drafts entries, keeps good ones', () => {
     const c = { nodes: [], wires: [] }

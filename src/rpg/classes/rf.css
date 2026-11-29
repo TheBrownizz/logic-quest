@@ -1,0 +1,71 @@
+/* rf: the class palette (spec 5.4), for both themes. Owned by this class's art task. */
+:root {
+  --rpg-rf-primary: #3d5a73;
+  --rpg-rf-secondary: #6b7f8f;
+  --rpg-rf-accent: #ff5e7a;
+  --rpg-rf-glow: #6ff0ff;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --rpg-rf-primary: #86a3bb;
+    --rpg-rf-secondary: #9eb0be;
+    --rpg-rf-accent: #d83a58;
+    --rpg-rf-glow: #1fb8cc;
+  }
+}
+
+/* background: the roof mast's beacon blinks, once every 2 s (well under 3 flashes a second) */
+.rpg-animate .rpg-rf-beacon, .rpg-animate .rpg-rf-beacon-halo { animation: rpg-rf-blink 2s steps(1, end) infinite; }
+@keyframes rpg-rf-blink { 0% { opacity: 1; } 18% { opacity: .12; } 60% { opacity: .12; } 62% { opacity: 1; } }
+
+/* smith chart: the marker goes round the constant-|Γ| circle clockwise, i.e. toward the generator */
+.rpg-animate .rpg-rf-smith-orbit { animation: rpg-rf-orbit 14s linear infinite; transform-box: fill-box; transform-origin: 50% 50%; }
+@keyframes rpg-rf-orbit { to { transform: rotate(360deg); } }
+
+/* spectrum analyzer: the trace is swept from left to right, held, then swept again */
+.rpg-rf-trace { stroke-dasharray: 100; stroke-dashoffset: 0; }
+.rpg-animate .rpg-rf-trace { animation: rpg-rf-sweep 6s ease-in-out infinite; }
+@keyframes rpg-rf-sweep {
+  0% { stroke-dashoffset: 100; }
+  55%, 88% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: -100; }
+}
+
+/* dish: tracks slowly across the sky */
+.rpg-animate .rpg-rf-dish-aim { animation: rpg-rf-track 12s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 50%; }
+@keyframes rpg-rf-track { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(6deg); } }
+
+/* yagi: the forward lobe pulses outward along the boom (its origin is the antenna) */
+.rpg-animate .rpg-rf-lobe { animation: rpg-rf-lobe 3.2s ease-out infinite; transform-origin: 0 0; }
+@keyframes rpg-rf-lobe { 0% { transform: scale(.55); opacity: .35; } 55% { opacity: 1; } 100% { transform: scale(1.12); opacity: 0; } }
+
+/* radio: the tuning needle sweeps across the dial and back */
+.rpg-animate .rpg-rf-needle { animation: rpg-rf-tune 9s ease-in-out infinite; }
+@keyframes rpg-rf-tune { 0%, 100% { transform: translateX(-9px); } 45% { transform: translateX(9px); } 70% { transform: translateX(3px); } }
+
+/* horn: wavefronts leave the aperture along +gx (screen: 2 right, 1 down) and fade */
+.rpg-animate .rpg-rf-wave { animation: rpg-rf-wave 3.3s ease-out infinite; }
+@keyframes rpg-rf-wave { 0% { transform: translate(0, 0); opacity: .9; } 100% { transform: translate(26px, 13px); opacity: 0; } }
+
+/* the bat: idle flutters its wings and pulses its signal arcs; react tilts and pings; celebrate flaps and hops */
+.rpg-rf-bat-sparks { opacity: 0; }
+.is-celebrate .rpg-rf-bat-sparks { opacity: 1; }
+.rpg-rf-bat-wing-l, .rpg-rf-bat-wing-r, .rpg-rf-bat-head, .rpg-rf-bat-hop { transform-box: fill-box; }
+.rpg-animate .is-idle .rpg-rf-bat-wing-l { animation: rpg-rf-flutter-l 3s ease-in-out infinite; transform-origin: 100% 40%; }
+.rpg-animate .is-idle .rpg-rf-bat-wing-r { animation: rpg-rf-flutter-r 3s ease-in-out infinite; transform-origin: 0% 40%; }
+@keyframes rpg-rf-flutter-l { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(6deg); } }
+@keyframes rpg-rf-flutter-r { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-6deg); } }
+.rpg-animate .rpg-rf-bat-arcs path { animation: rpg-rf-ping 2.4s ease-in-out infinite; }
+.rpg-animate .rpg-rf-bat-arcs path:nth-child(n+3) { animation-delay: -1.2s; }
+@keyframes rpg-rf-ping { 0%, 100% { opacity: .15; } 50% { opacity: 1; } }
+.rpg-animate .is-react .rpg-rf-bat-head { animation: rpg-rf-tilt 1.2s ease-in-out; transform-origin: 50% 90%; }
+@keyframes rpg-rf-tilt { 0%, 100% { transform: rotate(0deg); } 30% { transform: rotate(-14deg); } 65% { transform: rotate(9deg); } }
+.rpg-animate .is-react .rpg-rf-bat-hop { animation: rpg-rf-hop .6s ease-out 2; }
+@keyframes rpg-rf-hop { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-6px); } }
+.rpg-animate .is-celebrate .rpg-rf-bat-hop { animation: rpg-rf-hop .7s ease-out infinite; }
+.rpg-animate .is-celebrate .rpg-rf-bat-wing-l { animation: rpg-rf-flap-l .35s ease-in-out infinite alternate; transform-origin: 100% 40%; }
+.rpg-animate .is-celebrate .rpg-rf-bat-wing-r { animation: rpg-rf-flap-r .35s ease-in-out infinite alternate; transform-origin: 0% 40%; }
+@keyframes rpg-rf-flap-l { to { transform: rotate(-26deg); } }
+@keyframes rpg-rf-flap-r { to { transform: rotate(26deg); } }
+.rpg-animate .is-celebrate .rpg-rf-bat-sparks path { animation: rpg-rf-ping .8s ease-in-out infinite; }
+.rpg-animate .is-celebrate .rpg-rf-bat-sparks path:nth-child(2n) { animation-delay: -.4s; }

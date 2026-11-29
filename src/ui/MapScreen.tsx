@@ -1,4 +1,5 @@
 import { hrefs } from './router'
+import { TowerCard } from './rpg/TowerCard'
 import { worlds } from './worlds'
 
 export function MapScreen() {
@@ -21,6 +22,8 @@ export function MapScreen() {
           </div>
         ))}
       </div>
+      <h2 className="sub">המגדל שלך</h2>
+      <div className="world-grid rpg-map-row"><TowerCard /></div>
     </section>
   )
 }

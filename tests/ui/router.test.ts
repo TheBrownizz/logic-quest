@@ -48,3 +48,13 @@ describe('privacy route', () => {
     expect(parseHash('#/privacy/x')).toEqual({ name: 'notfound' })
   })
 })
+
+describe('RPG routes', () => {
+  it('parses #/tower and #/profile', () => {
+    expect(parseHash('#/tower')).toEqual({ name: 'tower' })
+    expect(parseHash('#/profile')).toEqual({ name: 'profile' })
+    expect(parseHash('#/tower/x')).toEqual({ name: 'notfound' })
+    expect(hrefs.tower).toBe('#/tower')
+    expect(hrefs.profile).toBe('#/profile')
+  })
+})
