@@ -7,6 +7,13 @@ export interface RoomResult { solved: boolean; optimal: boolean; noHints: boolea
  * `skipped`: done through the skip quiz only. `quizFailedAt`: when the skip quiz last failed (ms since epoch).
  */
 export interface LessonProgress { stepId: string; done: boolean; skipped?: boolean; quizFailedAt?: number }
+/**
+ * One finished mock exam: when it ended (ms since epoch), the score out of 100 (short mode already scaled), and
+ * the points of each topic 1–4 out of 25 (-1 for a topic the exam did not ask). `mode` is optional (older entries).
+ */
+export interface ExamAttempt { at: number; score: number; perTopic: number[]; mode?: 'full' | 'short' }
+/** Mock-exam results, the last 20 attempts oldest first. Optional in stored saves; loaded as { attempts: [] }. */
+export interface ExamRecord { attempts: ExamAttempt[] }
 export interface SaveData {
   version: 1
   rooms: Record<string, RoomResult>
@@ -24,6 +31,8 @@ export interface SaveData {
    * lessons are added to the stage later. Optional in stored saves; loaded as [].
    */
   openStages: string[]
+  /** Mock-exam attempts (see ExamAttempt). */
+  exams: ExamRecord
   /** When this save was last written (ms since epoch); 0 if unknown. Set by `LocalProgressStore.save`. Used to pick the newer side when merging. */
   savedAt?: number
   /**
@@ -49,7 +58,7 @@ export const SAVE_KEY = 'logic-quest-save'
 export const BACKUP_KEY = 'logic-quest-save-backup'
 
 export function emptySave(): SaveData {
-  return { version: 1, rooms: {}, chips: {}, drafts: {}, knowledge: [], bestRun: {}, flagged: [], helped: {}, lessons: {}, openStages: [], savedAt: 0, resetGen: 0 }
+  return { version: 1, rooms: {}, chips: {}, drafts: {}, knowledge: [], bestRun: {}, flagged: [], helped: {}, lessons: {}, openStages: [], exams: { attempts: [] }, savedAt: 0, resetGen: 0 }
 }
 
 /** Fields that say nothing about what the player did (so they never count as progress). */
@@ -96,6 +105,43 @@ const validLesson = (v: unknown): v is LessonProgress =>
 /** A chip is stored under its own name; an entry under another key is dropped. */
 const validChipEntry = (v: unknown, key: string): v is Chip => validChip(v) && v.name === key
 
+/** Attempts kept in SaveData.exams. */
+export const MAX_EXAM_ATTEMPTS = 20
+
+const validAttempt = (v: unknown): v is ExamAttempt =>
+  isObj(v) && typeof v.at === 'number' && Number.isFinite(v.at) &&
+  typeof v.score === 'number' && v.score >= 0 && v.score <= 100 &&
+  Array.isArray(v.perTopic) && v.perTopic.length === 4 && v.perTopic.every(n => typeof n === 'number' && n >= -1 && n <= 25) &&
+  (v.mode === undefined || v.mode === 'full' || v.mode === 'short')
+
+/** A canonical copy (fixed key order, own perTopic array), so JSON comparison and storage are stable. */
+const copyAttempt = (a: ExamAttempt): ExamAttempt => ({ at: a.at, score: a.score, perTopic: [...a.perTopic], ...(a.mode ? { mode: a.mode } : {}) })
+
+/**
+ * The one tie rule for two attempts with the same `at` (the same exam, seen twice): the higher score wins, then
+ * the smaller JSON, so the result never depends on which side or which order they came in.
+ */
+export function betterAttempt(x: ExamAttempt, y: ExamAttempt): ExamAttempt {
+  if (x.score !== y.score) return x.score > y.score ? x : y
+  return JSON.stringify(copyAttempt(x)) <= JSON.stringify(copyAttempt(y)) ? x : y
+}
+
+/**
+ * `base` plus `add`, one attempt per `at` (betterAttempt), oldest first, the newest MAX_EXAM_ATTEMPTS kept.
+ * Used to load (normalizeExams), to record (recordExam) and to merge two devices (merge.ts). Returns copies.
+ */
+export function upsertAttempts(base: ExamAttempt[], add: ExamAttempt[]): ExamAttempt[] {
+  const byAt = new Map<number, ExamAttempt>()
+  for (const a of [...base, ...add]) { const b = byAt.get(a.at); byAt.set(a.at, b ? betterAttempt(b, a) : a) }
+  return [...byAt.values()].sort((a, b) => a.at - b.at).slice(-MAX_EXAM_ATTEMPTS).map(copyAttempt)
+}
+
+/** Valid attempts only, one per `at`, oldest first, the last MAX_EXAM_ATTEMPTS. */
+export function normalizeExams(v: unknown): ExamRecord {
+  if (!isObj(v) || !Array.isArray(v.attempts)) return { attempts: [] }
+  return { attempts: upsertAttempts([], v.attempts.filter(validAttempt)) }
+}
+
 /** Validates a parsed value as a version-1 save, filling missing fields with empty defaults. */
 export function parseSave(v: unknown): SaveData | null { return normalize(v) }
 
@@ -117,7 +163,7 @@ function normalize(v: unknown): SaveData | null {
   if (!isObj(bestRun) || !Object.values(bestRun).every(n => typeof n === 'number' && Number.isFinite(n))) return null
   const savedAt = typeof v.savedAt === 'number' && Number.isFinite(v.savedAt) ? v.savedAt : 0
   const resetGen = typeof v.resetGen === 'number' && Number.isInteger(v.resetGen) && v.resetGen >= 0 ? v.resetGen : 0
-  return { ...v, version: 1, savedAt, resetGen, rooms: rooms as SaveData['rooms'], chips: filterEntries(chips, validChipEntry), drafts: filterEntries(drafts, validCircuit), knowledge: uniq(knowledge), bestRun: bestRun as SaveData['bestRun'], flagged: uniq(flagged), helped, lessons, openStages }
+  return { ...v, version: 1, savedAt, resetGen, rooms: rooms as SaveData['rooms'], chips: filterEntries(chips, validChipEntry), drafts: filterEntries(drafts, validCircuit), knowledge: uniq(knowledge), bestRun: bestRun as SaveData['bestRun'], flagged: uniq(flagged), helped, lessons, openStages, exams: normalizeExams(v.exams) }
 }
 
 export interface LocalStoreOptions { key?: string; storage?: Storage }

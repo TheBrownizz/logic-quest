@@ -1,9 +1,15 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { seededOrder } from '../../../game/shuffle'
 import { Prose } from '../../Prose'
 import type { StepProps } from './types'
 
-/** A multiple-choice check: a wrong option shows its own feedback and the player tries again, without penalty. */
-export function CheckStep({ step, completed, onComplete }: StepProps<'check'>) {
+/**
+ * A multiple-choice check: a wrong option shows its own feedback and the player tries again, without penalty.
+ * The options are shown in an order seeded by lesson and step id (the right one is not always first; a reload
+ * shows the same order). Grading, feedback and test ids use the source index.
+ */
+export function CheckStep({ step, completed, onComplete, lessonId }: StepProps<'check'>) {
+  const order = useMemo(() => seededOrder(step.options.length, `check:${lessonId ?? ''}/${step.id}`), [step, lessonId])
   const [picked, setPicked] = useState<number | null>(completed ? step.correct : null)
   const [tried, setTried] = useState<number[]>([])
   const solved = completed || picked === step.correct
@@ -17,7 +23,8 @@ export function CheckStep({ step, completed, onComplete }: StepProps<'check'>) {
     <div className="step-check">
       <Prose as="p" className="lesson-text lesson-q" text={step.prompt} />
       <div className="check-opts" role="group" aria-label="תשובות">
-        {step.options.map((o, i) => {
+        {order.map(i => {
+          const o = step.options[i]
           const state = solved && i === step.correct ? 'right' : tried.includes(i) ? 'wrong' : ''
           return (
             <button key={i} type="button" className={`check-opt ${state}`} data-testid={`check-opt-${i}`}

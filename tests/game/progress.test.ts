@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { LocalProgressStore, applyUpdate, emptySave, hasProgress, type SaveData } from '../../src/game/progress'
+import { recordExam } from '../../src/game/exam'
 
 function fake(init: Record<string, string> = {}, throws = false): Storage {
   const m = { ...init }
@@ -60,7 +61,7 @@ describe('LocalProgressStore', () => {
     expect(s.importJSON('{"version":1,"rooms":5}').ok).toBe(false)
   })
   it('SaveData has no run field', () => {
-    expect(Object.keys(emptySave()).sort()).toEqual(['bestRun', 'chips', 'drafts', 'flagged', 'helped', 'knowledge', 'lessons', 'openStages', 'resetGen', 'rooms', 'savedAt', 'version'])
+    expect(Object.keys(emptySave()).sort()).toEqual(['bestRun', 'chips', 'drafts', 'exams', 'flagged', 'helped', 'knowledge', 'lessons', 'openStages', 'resetGen', 'rooms', 'savedAt', 'version'])
   })
   it('drops bad chips/drafts entries, keeps good ones', () => {
     const c = { nodes: [], wires: [] }
@@ -191,5 +192,16 @@ describe('hasProgress', () => {
     const e = emptySave() as unknown as Record<string, unknown>
     expect(hasProgress({ ...e, exams: { attempts: [] } } as unknown as SaveData)).toBe(false)
     expect(hasProgress({ ...e, exams: { attempts: [{ at: 1 }] } } as unknown as SaveData)).toBe(true)
+  })
+  it('a guest save holding only exam attempts has progress (the account attach offer is shown)', () => {
+    const mem = new Map<string, string>()
+    const storage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => { mem.set(k, v) }, removeItem: (k: string) => { mem.delete(k) },
+      clear: () => mem.clear(), key: () => null, length: 0 } as Storage
+    const guest = new LocalProgressStore({ storage })
+    guest.save(recordExam(emptySave(), { at: 1_700_000_000_000, score: 42, perTopic: [10, 12, 20, 0], mode: 'full' }))
+    const loaded = guest.load()
+    expect(loaded.exams.attempts).toHaveLength(1)
+    expect(Object.keys(loaded).filter(k => k !== 'exams').every(k => !hasProgress({ ...emptySave(), [k]: (loaded as unknown as Record<string, unknown>)[k] } as SaveData))).toBe(true)
+    expect(hasProgress(loaded)).toBe(true)
   })
 })

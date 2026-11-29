@@ -61,15 +61,31 @@ export function rememberOpenStages(world: World, save: SaveData, lessonsOf: Less
   return add.length ? { ...save, openStages: [...save.openStages, ...add] } : save
 }
 
-/** QUIZ_SIZE distinct questions of `pool`, in random order (all of it when the pool is smaller). */
-export function drawQuiz(pool: SkipQuestion[], rng: () => number): SkipQuestion[] {
+/**
+ * A drawn skip-quiz question: `options` in the order shown, `correct` an index into them, and `order[k]` the
+ * index in the source question of the option shown at position k (stable ids for tests and the UI).
+ */
+export interface DrawnQuestion extends SkipQuestion { order: number[] }
+
+/**
+ * QUIZ_SIZE distinct questions of `pool`, in random order (all of it when the pool is smaller), each with its
+ * options shuffled by the same `rng` (so the right answer is not always in the same place) and `correct` remapped.
+ */
+export function drawQuiz(pool: SkipQuestion[], rng: () => number): DrawnQuestion[] {
   const a = [...pool]
   const n = Math.min(QUIZ_SIZE, a.length)
   for (let i = 0; i < n; i++) {
     const j = i + Math.floor(rng() * (a.length - i))
     ;[a[i], a[j]] = [a[j], a[i]]
   }
-  return a.slice(0, n)
+  return a.slice(0, n).map(q => {
+    const order = q.options.map((_, i) => i)
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1))
+      ;[order[i], order[j]] = [order[j], order[i]]
+    }
+    return { ...q, options: order.map(i => q.options[i]), correct: order.indexOf(q.correct), order }
+  })
 }
 
 /** Milliseconds until the skip quiz may be tried again; 0 = allowed (never failed, cooldown over, or lesson done). */

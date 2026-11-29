@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { mergeSaves, MERGE_RULES } from '../../src/game/merge'
-import { applyUpdate, emptySave, LocalProgressStore, parseSave, SAVE_KEY, type SaveData } from '../../src/game/progress'
+import { applyUpdate, emptySave, LocalProgressStore, MAX_EXAM_ATTEMPTS, parseSave, SAVE_KEY, type ExamAttempt, type SaveData } from '../../src/game/progress'
 import type { Chip, Circuit, GateKind } from '../../src/logic/circuit'
 
 const circ = (gates: number): Circuit => ({
@@ -14,6 +14,7 @@ const circ = (gates: number): Circuit => ({
 const chip = (name: string, gates: number): Chip => ({ name, inputs: ['A'], outputs: ['Q'], circuit: circ(gates) })
 const mk = (p: Partial<SaveData>): SaveData => ({ ...emptySave(), ...p })
 const flag = (solved: boolean, optimal: boolean, noHints: boolean) => ({ solved, optimal, noHints })
+const att = (at: number, score: number, mode?: 'full' | 'short'): ExamAttempt => ({ at, score, perTopic: [score > 25 ? 25 : score, -1, 0, 0], ...(mode ? { mode } : {}) })
 
 describe('MERGE_RULES', () => {
   it('has a rule for every SaveData field (a new field without a rule fails here)', () => {
@@ -39,6 +40,8 @@ const FIXTURES: Record<keyof SaveData, Fixture> = {
   lessons: { local: { lessons: { l1: { stepId: 's', done: true } } }, remote: { lessons: { l1: { stepId: 't', done: false }, l2: { stepId: 'u', done: true } } },
     check: m => { expect(m.lessons.l1.done).toBe(true); expect(m.lessons.l2.done).toBe(true) } },
   openStages: { local: { openStages: ['s1'] }, remote: { openStages: ['s2'] }, check: m => expect([...m.openStages].sort()).toEqual(['s1', 's2']) },
+  exams: { local: { exams: { attempts: [att(1, 40), att(3, 70, 'short')] } }, remote: { exams: { attempts: [att(2, 55), att(3, 70, 'short')] } },
+    check: m => expect(m.exams.attempts).toEqual([att(1, 40), att(2, 55), att(3, 70, 'short')]) },
   savedAt: { local: { savedAt: 3 }, remote: { savedAt: 9 }, check: m => expect(m.savedAt).toBe(9) },
   resetGen: { local: { resetGen: 2 }, remote: { resetGen: 2 }, check: m => expect(m.resetGen).toBe(2) },
 }
@@ -113,6 +116,23 @@ describe('mergeSaves field rules', () => {
     expect(m.drafts.r1).toEqual(circ(1))
     expect(Object.keys(m.drafts).sort()).toEqual(['r1', 'r2', 'r3'])
   })
+  it('exams: union by at, one per at, sorted by at, the newest 20 kept', () => {
+    const l = mk({ exams: { attempts: Array.from({ length: 15 }, (_, i) => att(100 + 2 * i, i)) } }) // even ats
+    const r = mk({ exams: { attempts: Array.from({ length: 15 }, (_, i) => att(101 + 2 * i, i)).concat([att(100, 0)]) } }) // odd + dup of 100
+    for (const m of [mergeSaves(l, r), mergeSaves(r, l)]) {
+      expect(m.exams.attempts).toHaveLength(MAX_EXAM_ATTEMPTS)
+      const ats = m.exams.attempts.map(a => a.at)
+      expect(ats).toEqual([...ats].sort((a, b) => a - b))
+      expect(new Set(ats).size).toBe(ats.length)
+      expect(ats[ats.length - 1]).toBe(129) // newest kept
+      expect(ats[0]).toBe(110) // 30 distinct ats (100..129), oldest 10 dropped
+    }
+  })
+  it('exams: a disagreeing duplicate at resolves the same either way round', () => {
+    const l = mk({ exams: { attempts: [att(5, 30)] } }), r = mk({ exams: { attempts: [att(5, 60)] } })
+    expect(mergeSaves(l, r).exams).toEqual(mergeSaves(r, l).exams)
+    expect(mergeSaves(l, r).exams.attempts).toEqual([att(5, 60)])
+  })
   it('savedAt is the max; version stays 1', () => {
     const m = mergeSaves(mk({ savedAt: 3 }), mk({ savedAt: 8 }))
     expect(m.savedAt).toBe(8)
@@ -162,6 +182,7 @@ function randSave(r: () => number): SaveData {
     if (r() < 0.5) l.skipped = r() < 0.5
     if (r() < 0.5) l.quizFailedAt = Math.floor(r() * 50)
   }
+  s.exams.attempts = Array.from({ length: Math.floor(r() * 4) }, () => att(Math.floor(r() * 10), Math.floor(r() * 25)))
   s.knowledge = [...new Set(s.knowledge)]
   if (r() < 0.5) (s as unknown as Record<string, unknown>).future = Math.floor(r() * 9)
   s.savedAt = Math.floor(r() * 5)
@@ -182,6 +203,7 @@ function assertNoLoss(m: SaveData, x: SaveData) {
   }
   for (const id of Object.keys(x.drafts)) expect(m.drafts[id]).toBeDefined()
   for (const id of Object.keys(x.helped)) expect(m.helped[id]).toBe(true)
+  for (const a of x.exams.attempts) expect(m.exams.attempts.some(b => b.at === a.at)).toBe(true) // < 20 attempts here
 }
 
 describe('mergeSaves properties (seeded)', () => {

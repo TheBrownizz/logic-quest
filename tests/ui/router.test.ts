@@ -31,6 +31,17 @@ describe('parseHash', () => {
   })
 })
 
+describe('boss and exam routes', () => {
+  it('parse and round-trip', () => {
+    expect(parseHash(hrefs.boss)).toEqual({ name: 'boss' })
+    expect(parseHash(hrefs.exam('full'))).toEqual({ name: 'exam', mode: 'full' })
+    expect(parseHash(hrefs.exam('short'))).toEqual({ name: 'exam', mode: 'short' })
+    expect(parseHash('#/exam/long')).toEqual({ name: 'notfound' })
+    expect(parseHash('#/exam')).toEqual({ name: 'notfound' })
+    expect(parseHash('#/boss/x')).toEqual({ name: 'notfound' })
+  })
+})
+
 describe('privacy route', () => {
   it('parses #/privacy', () => {
     expect(parseHash('#/privacy')).toEqual({ name: 'privacy' })

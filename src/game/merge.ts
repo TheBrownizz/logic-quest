@@ -1,5 +1,5 @@
 import { gateCount, type Chip } from '../logic/circuit'
-import { emptySave, parseSave, type LessonProgress, type RoomResult, type SaveData } from './progress'
+import { emptySave, parseSave, upsertAttempts, type LessonProgress, type RoomResult, type SaveData } from './progress'
 
 /** What a rule may need besides its own field: which side is newer (by savedAt), and whether they tie. */
 export interface MergeCtx { localNewer: boolean; tie: boolean }
@@ -32,6 +32,8 @@ export const MERGE_RULES: { [K in keyof SaveData]-?: (local: Req[K], remote: Req
   /** done is OR-ed; stepId from the save with the higher savedAt (a tie takes the larger stepId by string comparison) */
   lessons: (l, r, c) => mergeLessons(l, r, c),
   openStages: (l, r) => union(l, r),
+  /** attempts united by `at` (one per `at`, progress.betterAttempt), oldest first, the newest MAX_EXAM_ATTEMPTS kept */
+  exams: (l, r) => ({ attempts: upsertAttempts(l.attempts, r.attempts) }),
   savedAt: (l, r) => Math.max(l, r),
   /** a different generation wins wholesale before any rule runs (see mergeSaves); equal generations stay */
   resetGen: (l, r) => Math.max(l, r),

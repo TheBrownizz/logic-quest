@@ -246,4 +246,6 @@ kbd { font-family: var(--font-mono); font-size: .85em; padding: 1px 7px; border:
 .btn.on { border-color: var(--amber); color: var(--amber); box-shadow: 0 0 12px var(--amber-glow); }
 .tt-note { margin: 6px 0 0; font-size: .85rem; }
 .code-def .line-ltr { text-align: right; }
+/* a long formula (its spaces are non-breaking) may break anywhere rather than widen the page at 400px */
+.code-def .line { overflow-wrap: anywhere; }
 .lab-next { display: flex; justify-content: flex-start; margin-top: 18px; }

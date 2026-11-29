@@ -90,7 +90,7 @@ describe('drawQuiz', () => {
       const q = drawQuiz(pool, mulberry32(seed))
       expect(q).toHaveLength(4)
       expect(new Set(q.map(x => x.id)).size).toBe(4)
-      for (const x of q) expect(pool).toContain(x)
+      for (const x of q) expect(pool.map(p => p.id)).toContain(x.id)
     }
   })
   it('is deterministic for a seeded rng and does not change the pool', () => {
@@ -100,6 +100,22 @@ describe('drawQuiz', () => {
   })
   it('a pool smaller than 4 gives all of it', () => {
     expect(drawQuiz(pool.slice(0, 3), mulberry32(1))).toHaveLength(3)
+  })
+  it('shuffles each question\'s options with the same rng and remaps the correct index', () => {
+    const src: SkipQuestion[] = Array.from({ length: 6 }, (_, i) => ({ id: `s${i}`, prompt: `${i}`, options: ['w0', 'w1', 'w2', 'w3'].map((w, k) => k === i % 4 ? 'RIGHT' : w), correct: i % 4 }))
+    const positions = new Set<number>()
+    for (let seed = 1; seed < 40; seed++) {
+      for (const q of drawQuiz(src, mulberry32(seed))) {
+        const orig = src.find(x => x.id === q.id)!
+        expect([...q.order].sort()).toEqual([0, 1, 2, 3])
+        expect(q.options).toEqual(q.order.map(i => orig.options[i]))
+        expect(q.options[q.correct]).toBe('RIGHT')
+        expect(q.order[q.correct]).toBe(orig.correct)
+        positions.add(q.correct)
+      }
+    }
+    expect(positions.size).toBe(4) // the right answer moves around
+    expect(src[0].options[0]).toBe('RIGHT') // the pool is not changed
   })
   it('different seeds reach different questions', () => {
     const seen = new Set<string>()

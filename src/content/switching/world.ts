@@ -1,13 +1,6 @@
 import type { World } from '../types'
-import { stage1 } from './stage1'
-import { stage2 } from './stage2'
-import { stage3 } from './stage3'
-import { stage4 } from './stage4'
-import { stage5 } from './stage5'
+import { switchingBoss } from './boss'
+import { switchingMapWorld } from './worldBase'
 
-export const switchingWorld: World = {
-  id: 'switching',
-  title: 'מיתוג ותכנון לוגי',
-  icon: '🔲',
-  stages: [stage1, stage2, stage3, stage4, stage5],
-}
+/** The switching world with its boss's full question bank (content checks, tests, the exam once loaded). */
+export const switchingWorld: World = { ...switchingMapWorld, boss: switchingBoss }

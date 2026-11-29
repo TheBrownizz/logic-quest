@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { rememberOpenStages } from '../game/lessonRules'
 import type { ProgressStore, SaveData } from '../game/progress'
-import { LabRoom } from './lab/LabRoom'
 import { MapScreen } from './MapScreen'
 import { Collection } from './run/Collection'
 import { RunScreen } from './run/RunScreen'
@@ -19,6 +18,21 @@ import './theme.css'
 /** The lesson player pulls in every step view and widget, so it loads on first use (the catalog stays eager). */
 const LessonScreen = lazy(() => import('./lessons/LessonScreen').then(m => ({ default: m.LessonScreen })))
 
+/** The boss page and the exam load on first use, with the question bank (Review M1). */
+const BossScreen = lazy(() => import('./exam/BossScreen').then(m => ({ default: m.BossScreen })))
+const ExamScreen = lazy(() => import('./exam/ExamScreen').then(m => ({ default: m.ExamScreen })))
+
+/** A lab room pulls in every puzzle view, the circuit editor and the schematics, so it also loads on first use. */
+const LabRoom = lazy(() => import('./lab/LabRoom').then(m => ({ default: m.LabRoom })))
+
+function RoomFallback() {
+  return <p className="muted" role="status" style={{ textAlign: 'center', padding: '48px 16px' }}>טוען את החדר…</p>
+}
+
+function ExamFallback() {
+  return <p className="muted" role="status" style={{ textAlign: 'center', padding: '48px 16px' }}>טוען את המבחן…</p>
+}
+
 function LessonFallback() {
   return <p className="muted" role="status" style={{ textAlign: 'center', padding: '48px 16px' }}>טוען את השיעור…</p>
 }
@@ -29,10 +43,12 @@ function Screen() {
     case 'map': return <MapScreen />
     case 'world': return <WorldScreen worldId={r.worldId} />
     case 'stage': return <StageScreen worldId={r.worldId} stageId={r.stageId} />
-    case 'room': return <LabRoom key={r.roomId} roomId={r.roomId} />
+    case 'room': return <Suspense fallback={<RoomFallback />}><LabRoom key={r.roomId} roomId={r.roomId} /></Suspense>
     case 'run': return <RunScreen key={r.stageId} stageId={r.stageId} />
     case 'lesson': return <Suspense fallback={<LessonFallback />}><LessonScreen key={r.lessonId} lessonId={r.lessonId} stepId={r.stepId} /></Suspense>
     case 'collection': return <Collection />
+    case 'boss': return <Suspense fallback={<ExamFallback />}><BossScreen /></Suspense>
+    case 'exam': return <Suspense fallback={<ExamFallback />}><ExamScreen key={r.mode} mode={r.mode} /></Suspense>
     case 'privacy': return <PrivacyPage />
     default: return <NotFound />
   }
