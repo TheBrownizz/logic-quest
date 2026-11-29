@@ -6,6 +6,8 @@ import { tableOf, usedRows, waveAnswer } from '../../src/ui/lab/seqLogic'
 import type { LabPuzzle } from '../../src/content/types'
 import { emptySave, type SaveData } from '../../src/game/progress'
 import { buildExam } from '../../src/game/exam'
+import { designFunctions, varsOf } from '../../src/ui/lab/seqLogic'
+import { formatSOP, minimizeSOP } from '../../src/logic/qm'
 
 type P<T extends LabPuzzle['type']> = Extract<LabPuzzle, { type: T }>
 const room = (id: string) => switchingWorld.stages.flatMap(s => s.rooms).find(r => r.id === id)!
@@ -245,7 +247,6 @@ test.describe('the mock exam', () => {
     const bar = page.locator('.exam-bar')
     const box = (await bar.boundingBox())!
     expect(box.height).toBeLessThan(70)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400)
     const tab0 = page.getByTestId('exam-tab-0')
     const panelId = await tab0.getAttribute('aria-controls')
     expect(await page.getByTestId('exam-q-0').getAttribute('id')).toBe(panelId)
@@ -261,6 +262,60 @@ test.describe('the mock exam', () => {
     await expect(page.getByTestId('exam-tab-0')).toHaveAttribute('tabindex', '0')
     await expect(page.getByTestId('exam-tab-1')).toHaveAttribute('tabindex', '-1')
     await expect(page.getByTestId('exam-q-0').getByTestId('exam-reason').locator('.choice-n')).toHaveText(['א.', 'ב.', 'ג.'])
+  })
+
+  for (const q of bank) {
+    test(`${q.id} fits at 400px in the exam (no horizontal scroll)`, async ({ page }) => {
+      let T = Date.UTC(2026, 10, 29, 14, 0, 0)
+      while (!buildExam(bank, 'full', T).questions.some(x => x.id === q.id)) T += 1000
+      const idx = buildExam(bank, 'full', T).questions.findIndex(x => x.id === q.id)
+      await page.setViewportSize({ width: 400, height: 800 })
+      await page.clock.setFixedTime(T)
+      await seed(page, allOpen())
+      await page.goto('/#/exam/full')
+      await page.getByTestId('exam-start').click()
+      await page.getByTestId(`exam-tab-${idx}`).click()
+      await expect(page.getByTestId(`exam-q-${idx}`).locator('article')).toHaveAttribute('data-qid', q.id)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400)
+    })
+  }
+
+  test('Review I5: each missed part links to its own review target (q14 ג goes to the stage-6 NAND latch room)', async ({ page }) => {
+    let T = Date.UTC(2026, 10, 29, 12, 0, 0)
+    while (buildExam(bank, 'full', T).questions[3].id !== 'sw-boss-q14') T += 1000
+    await page.clock.setFixedTime(T)
+    await seed(page, allOpen())
+    await page.goto('/#/exam/full')
+    await page.getByTestId('exam-start').click()
+    await page.getByTestId('exam-submit').click()
+    await page.getByTestId('exam-submit-confirm').click()
+    const q14 = bank.find(q => q.id === 'sw-boss-q14')!
+    await expect(page.getByTestId('review-link-a-3').locator('a[href="#/room/sw-7-r1"]')).toBeVisible()
+    await expect(page.getByTestId('review-link-c-3').locator(`a[href="#/room/${q14.review.c!.room}"]`)).toBeVisible()
+    await expect(page.getByTestId('review-link-c-3').locator('a[href^="#/lesson/sw-6-l2"]')).toBeVisible()
+    await expect(page.getByTestId('review-link-b-3').locator('a[href^="#/lesson/sw-7-l1"]')).toBeVisible()
+  })
+
+  test('Review I3: q17, D equations from a verbal spec, scores 25 when all three parts are right', async ({ page }) => {
+    let T = Date.UTC(2026, 10, 29, 13, 0, 0)
+    while (buildExam(bank, 'full', T).questions[3].id !== 'sw-boss-q17') T += 1000
+    await page.clock.setFixedTime(T)
+    await seed(page, allOpen())
+    await page.goto('/#/exam/full')
+    await page.getByTestId('exam-start').click()
+    await page.getByTestId('exam-tab-3').click()
+    const panel = page.getByTestId('exam-q-3')
+    const q = bank.find(x => x.id === 'sw-boss-q17')!
+    await expect(panel.getByTestId('machine-given')).toHaveCount(0) // words only
+    const t = tableOf((q.a as P<'fsm-equations'>).machine)
+    for (const f of designFunctions(t, 'D')) await panel.getByTestId(`eq-${f.name}`).fill(formatSOP(minimizeSOP(varsOf(t).length, f.minterms, f.dontCares), varsOf(t)))
+    await panel.getByTestId(`verdict-${q.b.isTrue}`).click()
+    await panel.getByTestId(`reason-${q.b.correctReason}`).click()
+    await panel.getByTestId(`mcq-opt-${q.c.correct}`).click()
+    await expect(page.getByTestId('exam-tab-3')).toContainText('3/3')
+    await page.getByTestId('exam-submit').click()
+    await page.getByTestId('exam-submit-confirm').click()
+    await expect(page.getByTestId('exam-breakdown').locator('tbody tr').nth(3).locator('td').last()).toHaveText('25')
   })
 
   test('a full exam submitted with every ב and ג right scores 60 and shows the per-topic breakdown', async ({ page }) => {
@@ -319,8 +374,8 @@ test.describe('the mock exam', () => {
     const row = (i: number) => page.getByTestId('exam-breakdown').locator('tbody tr').nth(i).locator('td').first()
     await expect(row(ni)).toHaveText('0')
     await expect(row(ki)).toHaveText('0')
-    await expect(page.getByTestId(`review-a-${ni}`)).toHaveText('סעיף א׳: התשובה לא נכונה.')
-    await expect(page.getByTestId(`review-a-${ki}`)).toHaveText('סעיף א׳: התשובה לא נכונה או לא מינימלית.')
+    await expect(page.getByTestId(`review-a-${ni}`)).toContainText('סעיף א׳: התשובה לא נכונה.')
+    await expect(page.getByTestId(`review-a-${ki}`)).toContainText('סעיף א׳: התשובה לא נכונה או לא מינימלית.')
   })
 
   test('Review I1: a right part א, never confirmed on screen, earns its 10 points at submit', async ({ page }) => {

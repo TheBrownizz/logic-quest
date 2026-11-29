@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import type { ExamQuestion, World } from '../../content/types'
+import type { ExamQuestion, ReviewLink, World } from '../../content/types'
 import { findLesson } from '../../content/lessons/catalog'
 import {
-  bossLocked, buildExam, emptyAnswers, partAEarned, partANeedsOptimal, READY_SCORE, recordExam, scoreExam, type Exam, type ExamMode, type ExamScore, type PartAnswers,
+  bossLocked, buildExam, EXAM_MINUTES, reviewFor, emptyAnswers, partAEarned, partANeedsOptimal, READY_SCORE, recordExam, scoreExam, type Exam, type ExamMode, type ExamScore, type PartAnswers,
 } from '../../game/exam'
 import { PuzzleView } from '../lab/PuzzleView'
 import { Schematic } from '../schematic/Schematic'
@@ -15,6 +15,7 @@ import { useSave } from '../save'
 import { NotFound } from '../StageScreen'
 import { worlds } from '../worlds'
 import { bossWorld, clock, HEB_LETTERS, TOPIC_NAMES } from './examText'
+import { useBossBank } from './bossBanks'
 import '../lab/lab.css'
 import './exam.css'
 
@@ -30,6 +31,7 @@ type Phase =
 export function ExamScreen({ mode }: { mode: ExamMode }) {
   const [save, update] = useSave()
   const world = bossWorld(worlds)
+  const bank = useBossBank(world)
   const [phase, setPhase] = useState<Phase>({ kind: 'ready' })
   if (!world?.boss) return <NotFound />
   const need = bossLocked(world, save)
@@ -45,7 +47,7 @@ export function ExamScreen({ mode }: { mode: ExamMode }) {
     )
   }
   if (phase.kind === 'ready') {
-    const minutes = buildExam(world.boss.bank, mode, 0).minutes
+    const minutes = EXAM_MINUTES[mode]
     return (
       <section className="exam">
         {back}
@@ -57,9 +59,10 @@ export function ExamScreen({ mode }: { mode: ExamMode }) {
         <p className="boss-lead" data-testid="exam-change-note">
           אין בדיקה באמצע: כל התשובות נשמרות אוטומטית, ואפשר לשנות אותן עד ההגשה. הציון והפירוט מופיעים רק אחרי ההגשה.
         </p>
-        <button type="button" className="btn primary" data-testid="exam-start" onClick={() => {
+        <button type="button" className="btn primary" data-testid="exam-start" disabled={!bank?.length} onClick={() => {
+          if (!bank?.length) return
           const seed = Date.now()
-          const exam = buildExam(world.boss!.bank, mode, seed)
+          const exam = buildExam(bank, mode, seed)
           setPhase({ kind: 'running', exam, deadline: seed + exam.minutes * 60_000 })
         }}>התחילו את המבחן</button>
       </section>
@@ -229,6 +232,18 @@ function QuestionView({ world, q, n, order, reasonOrder, ans, set }: { world: Wo
   )
 }
 
+/** The lesson and room links of one missed part (Review I5). */
+function ReviewLinks({ link, testid }: { link: ReviewLink; testid: string }) {
+  const lesson = link.lesson ? findLesson(link.lesson) : undefined
+  const room = link.room ? findRoom(link.room)?.room : undefined
+  return (
+    <span className="row review-links" data-testid={testid}>
+      {lesson && <a className="btn ghost" href={hrefs.lesson(lesson.id)}>שיעור: {lesson.title}</a>}
+      {room && <a className="btn ghost" href={hrefs.room(room.id)}>חדר: {room.title}</a>}
+    </span>
+  )
+}
+
 function Results({ world, exam, answers, score, timedOut, onAgain }: { world: World; exam: Exam; answers: PartAnswers[]; score: ExamScore; timedOut: boolean; onAgain: () => void }) {
   const ready = score.score >= READY_SCORE
   return (
@@ -261,21 +276,15 @@ function Results({ world, exam, answers, score, timedOut, onAgain }: { world: Wo
           const s = score.questions[i]
           if (s.total === 25) return <li key={q.id} className="ok">✓ {TOPIC_NAMES[q.topic]}: כל הסעיפים נכונים</li>
           const a = answers[i]
-          const lesson = q.review.lesson ? findLesson(q.review.lesson) : undefined
-          const room = q.review.room ? findRoom(q.review.room)?.room : undefined
           return (
             <li key={q.id} data-testid={`review-${i}`}>
               <b>{TOPIC_NAMES[q.topic]}</b>
               <ul>
-                {s.a === 0 && <li data-testid={`review-a-${i}`}>{!a.aAnswered ? 'סעיף א׳ לא נענה.' : partANeedsOptimal(q) ? 'סעיף א׳: התשובה לא נכונה או לא מינימלית.' : 'סעיף א׳: התשובה לא נכונה.'}</li>}
-                {s.verdict === 0 && <li>ב׳: הטענה {q.b.isTrue ? 'נכונה' : 'לא נכונה'}{a.verdict === null ? ' (לא עניתם)' : ''}.</li>}
-                {s.verdict > 0 && s.reason === 0 && <li>ב׳: הנימוק הנכון: <Prose text={q.b.reasons[q.b.correctReason]} /></li>}
-                {s.c === 0 && <li>ג׳: התשובה הנכונה: <Prose text={q.c.options[q.c.correct]} /></li>}
+                {s.a === 0 && <li data-testid={`review-a-${i}`}>{!a.aAnswered ? 'סעיף א׳ לא נענה.' : partANeedsOptimal(q) ? 'סעיף א׳: התשובה לא נכונה או לא מינימלית.' : 'סעיף א׳: התשובה לא נכונה.'} <ReviewLinks link={reviewFor(q, 'a')} testid={`review-link-a-${i}`} /></li>}
+                {s.verdict === 0 && <li data-testid={`review-b-${i}`}>ב׳: הטענה {q.b.isTrue ? 'נכונה' : 'לא נכונה'}{a.verdict === null ? ' (לא עניתם)' : ''}. <ReviewLinks link={reviewFor(q, 'b')} testid={`review-link-b-${i}`} /></li>}
+                {s.verdict > 0 && s.reason === 0 && <li data-testid={`review-b-${i}`}>ב׳: הנימוק הנכון: <Prose text={q.b.reasons[q.b.correctReason]} /> <ReviewLinks link={reviewFor(q, 'b')} testid={`review-link-b-${i}`} /></li>}
+                {s.c === 0 && <li data-testid={`review-c-${i}`}>ג׳: התשובה הנכונה: <Prose text={q.c.options[q.c.correct]} /> <ReviewLinks link={reviewFor(q, 'c')} testid={`review-link-c-${i}`} /></li>}
               </ul>
-              <span className="row">
-                {lesson && <a className="btn ghost" href={hrefs.lesson(lesson.id)}>שיעור: {lesson.title}</a>}
-                {room && <a className="btn ghost" href={hrefs.room(room.id)}>חדר: {room.title}</a>}
-              </span>
             </li>
           )
         })}

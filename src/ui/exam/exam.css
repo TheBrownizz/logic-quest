@@ -61,6 +61,8 @@
 .exam-review { list-style: none; padding: 0; display: grid; gap: 10px; }
 .exam-review > li { padding: 12px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
 .exam-review ul { margin: 6px 0; padding-inline-start: 20px; }
+.exam-review .review-links { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 2px; }
+.exam-review .review-links .btn { padding: 4px 10px; font-size: .9rem; }
 .exam-review .ok { border-color: color-mix(in srgb, var(--one) 40%, var(--border)); }
 
 .path .boss-node { border-color: color-mix(in srgb, var(--amber) 55%, var(--border)); }

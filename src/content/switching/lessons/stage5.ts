@@ -8,7 +8,7 @@ import { widgetStep } from '../../lessons/widgetTypes'
 import { node as n, wire as w, ltr } from '../helpers'
 import { adderSubtractor } from '../stage5'
 import { syl } from '../syllabus'
-import { switchingWorld } from '../world'
+import { switchingMapWorld } from '../worldBase'
 
 const STAGE = 'sw-5-blocks'
 
@@ -37,7 +37,7 @@ const fullAdder: Circuit = {
 }
 const FA_ROWS: Out[][] = [[0, 0], [0, 1], [0, 1], [1, 0], [0, 1], [1, 0], [1, 0], [1, 1]] // columns: Cout, S; rows: A B Cin = 000 … 111
 
-const chips = () => referenceChips(switchingWorld)
+const chips = () => referenceChips(switchingMapWorld)
 /** Worst-case arrival time at V of the course's adder/subtractor (FA 100 ns, XOR 75 ns, M ideal), via the circuit engine. */
 const vArrival = (bits: number) => arrivalTimes(adderSubtractor(bits), chips()).V
 
