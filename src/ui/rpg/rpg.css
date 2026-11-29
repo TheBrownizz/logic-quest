@@ -102,11 +102,14 @@
 }
 .rpg-tower { max-width: 760px; margin: 0 auto; }
 .rpg-tower-tip { font-size: .85rem; text-align: center; }
-.rpg-slot, .rpg-companion { cursor: pointer; outline: none; }
+.rpg-slot, .rpg-companion { cursor: pointer; }
 .rpg-slot.is-empty { color: var(--muted); }
-.rpg-slot.is-empty:hover, .rpg-slot.is-empty:focus-visible { color: var(--amber); }
-.rpg-slot:not(.is-empty):hover > g, .rpg-slot:focus-visible > g, .rpg-companion:focus-visible > g { filter: drop-shadow(0 0 3px var(--amber)) drop-shadow(0 0 1px var(--amber)); }
-.rpg-slot:focus-visible .rpg-slot-empty { color: var(--amber); }
+.rpg-slot.is-empty:hover { color: var(--amber); }
+.rpg-slot:not(.is-empty):hover > g, .rpg-companion:hover > g { filter: drop-shadow(0 0 3px var(--amber)) drop-shadow(0 0 1px var(--amber)); }
+/* the keyboard layer: invisible, click-through, a dashed ring when focused (in logical slot order) */
+.rpg-focus { outline: none; pointer-events: none; }
+.rpg-focus rect { fill: none; stroke: none; }
+.rpg-focus:focus-visible rect { stroke: var(--amber); stroke-width: 2.5; stroke-dasharray: 6 4; fill: color-mix(in srgb, var(--amber) 10%, transparent); }
 
 /* ---------------------------------------------------------------- shop drawer */
 .rpg-drawer-overlay { place-items: stretch end; padding: 0; }

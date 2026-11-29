@@ -1,6 +1,6 @@
-import { useId, type FC } from 'react'
+import type { FC } from 'react'
 import { FloorShadow, IsoBox, IsoCylinder, OnWall, line } from '../art/kit'
-import { INK, ROOM_ORIGIN, STROKE, TOKENS, WALL_H, WALL_UNITS, WALL_W, isoEllipse, mix, project, pts, roomPt, shade, tint } from '../art/iso'
+import { INK, ROOM_ORIGIN, STROKE, TOKENS, WALL_H, WALL_UNITS, WALL_W, isoEllipse, mix, project, pts, roomPt, shade, tint, useSvgId } from '../art/iso'
 import type { ArtProps, ClassArt, CompanionProps } from '../types'
 import './theorist.css'
 
@@ -11,7 +11,6 @@ import './theorist.css'
 
 const P = (gx: number, gy: number, gz = 0) => project(gx, gy, gz)
 const thin = { stroke: INK, strokeWidth: STROKE / 2, strokeLinejoin: 'round', strokeLinecap: 'round' } as const
-const safeId = (id: string) => id.replace(/[^a-zA-Z0-9_-]/g, '')
 
 /** Small night-sky stars that twinkle (their delays differ). */
 function Stars({ at, glow }: { at: [number, number, number][]; glow: string }) {
@@ -256,7 +255,7 @@ const Books: FC<ArtProps> = ({ palette }) => {
 
 /** גלובוס (floor): an antique globe tilted on its axis, in a brass meridian ring; the continents roll past. */
 const Globe: FC<ArtProps> = ({ palette }) => {
-  const id = safeId(useId())
+  const id = useSvgId('globe')
   const cx = 60, cy = 44, r = 22
   const ocean = mix(TOKENS.paper, palette.accent, 22)
   const land = shade(palette.secondary, 8)
@@ -274,9 +273,9 @@ const Globe: FC<ArtProps> = ({ palette }) => {
       <IsoCylinder r={0.18} z={0.22} h={0.9} fill={shade(palette.secondary, 10)} />
       <path d={`M ${cx - 6} ${P(0, 0, 1.1).y} L ${cx + 6} ${P(0, 0, 1.1).y} L ${cx + 3} ${cy + r - 2} L ${cx - 3} ${cy + r - 2} Z`} fill={palette.accent} {...line} />
       <g transform={`rotate(-23.5 ${cx} ${cy})`}>
-        <defs><clipPath id={`globe-${id}`}><circle cx={cx} cy={cy} r={r} /></clipPath></defs>
+        <defs><clipPath id={id}><circle cx={cx} cy={cy} r={r} /></clipPath></defs>
         <circle cx={cx} cy={cy} r={r} fill={ocean} {...line} />
-        <g clipPath={`url(#globe-${id})`}>
+        <g clipPath={`url(#${id})`}>
           <g className="rpg-theorist-globe-spin">{[-88, 0, 88].map(continents)}</g>
           <g fill="none" stroke={shade(ocean, 30)} strokeWidth={0.6}>
             <ellipse cx={cx} cy={cy} rx={r} ry={6} /><ellipse cx={cx} cy={cy} rx={9} ry={r} /><line x1={cx} y1={cy - r} x2={cx} y2={cy + r} />

@@ -7,6 +7,7 @@ import { hrefs } from '../router'
 import { Coin } from './HeaderBar'
 import { useRpg } from './RpgContext'
 import { CompanionArt } from './RpgOverlays'
+import { confirmSale } from './ShopDrawer'
 import './rpg.css'
 
 const XP_SOURCES: [key: 'rooms' | 'stars' | 'lessons' | 'knowledge' | 'runs' | 'examBest' | 'examPasses', label: string][] = [
@@ -33,7 +34,7 @@ export function ProfileScreen() {
         <span className="row">
           {canEquip && !on && <button className="btn" onClick={() => equip(i.id)} aria-label={`הצבה: ${i.name}`}>הצבה</button>}
           {canEquip && on && <button className="btn ghost" onClick={() => unequip(i.slot)} aria-label={`הורדה: ${i.name}`}>הורדה</button>}
-          <button className="btn ghost danger" onClick={() => sell(i.id)} aria-label={`מכירה: ${i.name}, ${s.refund(i.id)} מטבעות בחזרה`}>מכירה <span className="mono">+{s.refund(i.id)}</span></button>
+          <button className="btn ghost danger" onClick={() => { if (confirmSale(i.name, s.refund(i.id))) sell(i.id) }} aria-label={`מכירה: ${i.name}, ${s.refund(i.id)} מטבעות בחזרה`}>מכירה <span className="mono">+{s.refund(i.id)}</span></button>
         </span>
       </li>
     )

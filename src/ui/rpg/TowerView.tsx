@@ -3,13 +3,13 @@ import { COMPANION_PLACEMENT, ITEM_ANCHOR, ROOM_VIEWBOX, SLOT_PLACEMENT, STROKE,
 import { RoomFrame, SHARED_ART } from '../../rpg/art/shared'
 import { CLASSES, findItem } from '../../rpg/catalog'
 import { visibleItems } from './visible'
-import { CLASS_ART } from '../../rpg/classes'
+import { useClassArt } from '../../rpg/classes'
 import { SLOT_IDS, type ClassId, type CompanionMood, type Equipped, type SlotId } from '../../rpg/types'
 
 export { visibleItems }
 
 export const SLOT_LABEL: Record<SlotId, string> = {
-  sig1: 'הקיר השמאלי', sig2: 'הקיר הימני', sig3: 'פינה שמאלית', sig4: 'פינה ימנית', sig5: 'קדמת החדר', sig6: 'ליד החלון',
+  sig1: 'הקיר השמאלי', sig2: 'הקיר הימני', sig3: 'פינה שמאלית', sig4: 'פינה ימנית', sig5: 'קדמת החדר, שמאל', sig6: 'קדמת החדר, ימין',
   desk: 'שולחן', shelf: 'מדף', light: 'תאורה', rug: 'שטיח',
 }
 
@@ -52,11 +52,23 @@ const activate = (fn: () => void) => (e: KeyboardEvent) => { if (e.key === 'Ente
 
 /** The isometric tower room of a class: the shell, the class's background, the equipped items and the companion (spec 5.5). */
 export function TowerView({ classId, equipped, animate, mood = 'idle', onSlot, onCompanion, showEmpty, label, className }: TowerViewProps) {
-  const art = CLASS_ART[classId]
+  const art = useClassArt(classId)
   const palette = CLASSES[classId].palette
+  if (!art) return <svg className={`rpg-art rpg-tower-loading${className ? ` ${className}` : ''}`} viewBox={ROOM_VIEWBOX} role="img" aria-label={label ?? CLASSES[classId].tower} aria-busy="true" />
   const shown = visibleItems(classId, equipped)
   type Layer = { key: string; depth: number; node: ReactNode }
   const layers: Layer[] = []
+  /** Keyboard and screen-reader targets, in logical slot order (review M-5); the pictures stay in painter's order. */
+  const focusables: ReactNode[] = []
+  const focusRing = (key: string, p: Placement, box: [number, number, number, number], props: { label: string; act: () => void; testid?: string; slot?: SlotId }) => {
+    const [x, y, w, h] = box
+    focusables.push(
+      <g key={key} className="rpg-focus" role="button" tabIndex={0} aria-label={props.label} data-focus-slot={props.slot ?? key}
+        onClick={props.act} onKeyDown={activate(props.act)}>
+        <rect transform={placeTransform(p)} x={x} y={y} width={w} height={h} rx={8} />
+      </g>,
+    )
+  }
   for (const slot of SLOT_IDS) {
     const p = SLOT_PLACEMENT[slot]
     const id = shown[slot]
@@ -65,13 +77,15 @@ export function TowerView({ classId, equipped, animate, mood = 'idle', onSlot, o
     const name = id ? findItem(id)!.name : `${SLOT_LABEL[slot]}: ריק`
     const body = Item ? <Item palette={palette} animate={animate} /> : <EmptyMarker p={p} />
     const node = onSlot ? (
-      <g key={slot} className={`rpg-slot${Item ? '' : ' is-empty'}`} data-slot={slot} data-item={id} role="button" tabIndex={0}
-        aria-label={id ? `${name} (${SLOT_LABEL[slot]})` : `${SLOT_LABEL[slot]}: מקום ריק, לפתוח את החנות`}
-        onClick={() => onSlot(slot)} onKeyDown={activate(() => onSlot(slot))}>
+      <g key={slot} className={`rpg-slot${Item ? '' : ' is-empty'}`} data-slot={slot} data-item={id} onClick={() => onSlot(slot)} aria-hidden="true">
         <title>{name}</title>
         <g transform={placeTransform(p)}>{body}</g>
       </g>
-    ) : <g key={slot} data-slot={slot} data-item={id} transform={placeTransform(p)}>{body}</g>
+    ) : <g key={slot} data-slot={slot} data-item={id} transform={placeTransform(p)} aria-hidden="true">{body}</g>
+    if (onSlot) {
+      const box: [number, number, number, number] = p.gz > 0 ? [36, 50, 48, 62] : p.kind === 'floor' ? [18, 6, 84, 100] : [8, 8, 104, 92]
+      focusRing(slot, p, box, { slot, label: id ? `${name} (${SLOT_LABEL[slot]})` : `${SLOT_LABEL[slot]}: מקום ריק, לפתוח את החנות`, act: () => onSlot(slot) })
+    }
     // the rug lies under everything; the hanging light is drawn over the floor
     const depth = slot === 'rug' ? -0.5 : slot === 'light' ? 100 : depthOf(p)
     layers.push({ key: slot, depth, node })
@@ -84,26 +98,29 @@ export function TowerView({ classId, equipped, animate, mood = 'idle', onSlot, o
   )
   layers.push({
     key: 'companion', depth: depthOf(COMPANION_PLACEMENT),
-    node: onCompanion ? (
-      <g key="companion" className="rpg-companion" role="button" tabIndex={0} aria-label={`${CLASSES[classId].companion}: ללטף`} data-testid="companion"
-        onClick={onCompanion} onKeyDown={activate(onCompanion)}>{companion}</g>
-    ) : <g key="companion">{companion}</g>,
+    node: onCompanion ? <g key="companion" className="rpg-companion" data-testid="companion" onClick={onCompanion} aria-hidden="true">{companion}</g> : <g key="companion" aria-hidden="true">{companion}</g>,
   })
+  if (onCompanion) focusRing('companion', COMPANION_PLACEMENT, [26, 18, 68, 88], { label: `${CLASSES[classId].companion}: ללטף`, act: onCompanion })
   layers.sort((a, b) => a.depth - b.depth)
   return (
     <svg className={`rpg-art rpg-tower${animate ? ' rpg-animate' : ''}${className ? ` ${className}` : ''}`} viewBox={ROOM_VIEWBOX} role={onSlot ? 'group' : 'img'} aria-label={label ?? CLASSES[classId].tower} data-class={classId}>
-      <RoomFrame palette={palette} />
-      <art.Background palette={palette} animate={animate} />
+      <g aria-hidden="true">
+        <RoomFrame palette={palette} />
+        <art.Background palette={palette} animate={animate} />
+      </g>
       {layers.map(l => <g key={l.key}>{l.node}</g>)}
+      {focusables.length > 0 && <g className="rpg-focus-layer">{focusables}</g>}
     </svg>
   )
 }
 
 /** One item alone in its local box (the shop's preview). */
 export function ItemPreview({ itemId, classId }: { itemId: string; classId: ClassId }) {
-  const Item = SHARED_ART[itemId] ?? CLASS_ART[classId].items[itemId] ?? CLASS_ART[findItem(itemId)?.classId as ClassId]?.items[itemId]
   const item = findItem(itemId)
-  const palette = CLASSES[item && item.classId !== 'shared' ? item.classId : classId].palette
+  const owner: ClassId = item && item.classId !== 'shared' ? item.classId : classId
+  const art = useClassArt(owner)
+  const Item = SHARED_ART[itemId] ?? art?.items[itemId]
+  const palette = CLASSES[owner].palette
   const light = item?.slot === 'light'
   return (
     <svg className="rpg-art rpg-preview" viewBox={light ? '0 20 120 140' : '0 0 120 120'} aria-hidden="true">

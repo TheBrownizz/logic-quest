@@ -42,6 +42,8 @@ const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.
 
 test('pick a class → solve → level up → buy → equip → sell → switch class', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 860 })
+  const asked: string[] = []
+  page.on('dialog', d => { asked.push(d.message()); void d.accept() })
   await seed(page, nearLevel8())
   await page.goto('/#/')
   // the picker opens on the first visit to the map
@@ -91,6 +93,9 @@ test('pick a class → solve → level up → buy → equip → sell → switch 
   await shop.getByRole('button', { name: /הצבה: גלובוס/ }).click()
   await shop.getByRole('button', { name: /מכירה: גלובוס/ }).click()
   await expect(page.getByTestId('shop-balance')).toHaveText(String(before - 180 + 90 - 40))
+  expect(asked).toEqual(['למכור את גלובוס ב-90 מטבעות?'])
+  // focus stayed in the globe's row (now offering to buy it again)
+  await expect(page.locator(':focus')).toHaveAccessibleName(/קנייה: גלובוס/)
   await page.keyboard.press('Escape')
   await expect(page.locator('[data-slot="sig4"][data-item]')).toHaveCount(0)
   // the companion reacts to a click
@@ -117,6 +122,24 @@ test('pick a class → solve → level up → buy → equip → sell → switch 
   await other.getByRole('button', { name: /מכירה: גלובוס/ }).click()
   await expect(page.getByTestId('profile-balance')).toHaveText(String(bal + 90))
   await expect(page.getByTestId('inventory-other')).toHaveCount(0)
+  expect(asked).toHaveLength(2)
+})
+
+test('keyboard: the tower\'s slots are reached in logical order, then the companion', async ({ page }) => {
+  await seed(page, { ...nearLevel8(), rpg: { ...nearLevel8().rpg, classId: 'theorist', classAt: 1 } })
+  await page.goto('/#/tower')
+  await expect(page.locator('svg.rpg-tower')).toBeVisible()
+  await page.getByTestId('open-shop').focus()
+  const order: string[] = []
+  for (let k = 0; k < 11; k++) { await page.keyboard.press('Tab'); order.push(await page.evaluate(() => document.activeElement?.getAttribute('data-focus-slot') ?? '')) }
+  expect(order).toEqual(['sig1', 'sig2', 'sig3', 'sig4', 'sig5', 'sig6', 'desk', 'shelf', 'light', 'rug', 'companion'])
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Enter') // the rug's slot opens the shop on it
+  await expect(page.getByTestId('shop').locator('.rpg-shop-item')).toHaveCount(1)
+  // a disabled buy button says why
+  await page.keyboard.press('Escape')
+  await page.locator('[data-slot="sig6"]').click()
+  await expect(page.getByTestId('shop').getByRole('button', { name: /קנייה: טלסקופ.*חסרים מטבעות/ })).toBeDisabled()
 })
 
 test('no toast or dialog storm on first load, on reload, or on import (Review Focus 3)', async ({ page }) => {

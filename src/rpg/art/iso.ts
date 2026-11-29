@@ -1,7 +1,9 @@
+import { useId } from 'react'
 import type { SlotId } from '../types'
 
 /**
- * The 2:1 isometric grid every piece of tower art is drawn on (see STYLE.md). Pure geometry, no React.
+ * The 2:1 isometric grid every piece of tower art is drawn on (see STYLE.md). Geometry, plus one small hook
+ * (useSvgId).
  *
  * Grid axes: +gx runs down-right on screen (along the right wall), +gy runs down-left (along the left wall), +gz
  * runs up. One tile is TILE_W × TILE_H on screen; one unit of height is Z_UNIT pixels.
@@ -128,6 +130,43 @@ export function isoBox(x: number, y: number, z: number, w: number, d: number, h:
 export function isoEllipse(gx: number, gy: number, gz: number, r: number, origin: Pt = ITEM_ANCHOR): { cx: number; cy: number; rx: number; ry: number } {
   const c = project(gx, gy, gz, origin)
   return { cx: round(c.x), cy: round(c.y), rx: round(r * (TILE_W / 2) * Math.SQRT2), ry: round(r * (TILE_H / 2) * Math.SQRT2) }
+}
+
+/**
+ * A cylinder lying on its side (an ingot, a spool, a telescope tube) along the gx or gy axis: centre of its
+ * near end at (gx, gy, gz) local, radius r, length len going back along -axis. Returns the body outline
+ * (`body`, the convex hull of both ends) and the near end cap (`cap`, facing the viewer), as `points` strings.
+ */
+export function isoLyingCylinder(axis: 'gx' | 'gy', gx: number, gy: number, gz: number, r: number, len: number, origin: Pt = ITEM_ANCHOR): { body: string; cap: string; capCenter: Pt } {
+  const N = 32
+  const ring = (back: number): Pt[] => Array.from({ length: N }, (_, i) => {
+    const a = (i / N) * 2 * Math.PI, u = r * Math.cos(a), v = r * Math.sin(a)
+    // the end circle lies in the plane across the axis: (gy, gz) for a gx cylinder, (gx, gz) for a gy one
+    return axis === 'gx' ? project(gx - back, gy + u, gz + v, origin) : project(gx + u, gy - back, gz + v, origin)
+  })
+  const near = ring(0), far = ring(len)
+  return { body: pts(...hull([...near, ...far])), cap: pts(...near), capCenter: project(gx, gy, gz, origin) }
+}
+
+/** Convex hull (monotone chain), counter-clockwise. */
+function hull(p: Pt[]): Pt[] {
+  const s = [...p].sort((a, b) => a.x - b.x || a.y - b.y)
+  const cross = (o: Pt, a: Pt, b: Pt) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x)
+  const half = (list: Pt[]) => {
+    const h: Pt[] = []
+    for (const q of list) { while (h.length >= 2 && cross(h[h.length - 2], h[h.length - 1], q) <= 0) h.pop(); h.push(q) }
+    h.pop()
+    return h
+  }
+  return [...half(s), ...half([...s].reverse())]
+}
+
+/**
+ * An id for a `<clipPath>`, gradient or mask inside art: unique per instance (an item can be on a page twice) and
+ * safe inside `url(#…)` (React's ids contain colons). Use `url(#${id})`.
+ */
+export function useSvgId(prefix: string): string {
+  return `${prefix}-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
 }
 
 // ---------------------------------------------------------------- colour

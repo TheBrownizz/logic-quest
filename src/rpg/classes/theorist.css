@@ -42,9 +42,9 @@
   100% { transform: scaleX(-1); opacity: 0; }
 }
 
-/* globe: the continents roll past (one turn every 18 s) */
+/* globe: the Earth turns west to east, so the continents move toward the right (east) edge; a turn every 18 s */
 .rpg-animate .rpg-theorist-globe-spin { animation: rpg-theorist-spin 18s linear infinite; }
-@keyframes rpg-theorist-spin { from { transform: translateX(0); } to { transform: translateX(-88px); } }
+@keyframes rpg-theorist-spin { from { transform: translateX(-88px); } to { transform: translateX(0); } }
 
 /* candle: the flame flickers, its halo with it */
 .rpg-animate .rpg-theorist-flame { animation: rpg-theorist-flicker 1.9s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 85%; }

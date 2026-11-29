@@ -1,5 +1,5 @@
 import type { ReactNode, SVGProps } from 'react'
-import { FACE_SHADE, INK, ITEM_ANCHOR, STROKE, isoBox, isoEllipse, shade, wallMatrix, type Pt } from './iso'
+import { FACE_SHADE, INK, ITEM_ANCHOR, STROKE, isoBox, isoEllipse, isoLyingCylinder, shade, wallMatrix, type Pt } from './iso'
 
 /** Small SVG building blocks on the isometric grid (iso.ts). Every outline is INK at STROKE. */
 
@@ -29,6 +29,19 @@ export function IsoCylinder({ gx = 0, gy = 0, z = 0, r, h, fill, top, origin = I
     <g className={className}>
       <path d={body} fill={shade(fill, FACE_SHADE.left)} {...line} />
       <ellipse {...t} fill={top ?? fill} {...line} />
+    </g>
+  )
+}
+
+/** A cylinder lying along gx or gy (see isoLyingCylinder): a shaded body and a lighter near end. */
+export function IsoLyingCylinder({ axis, gx = 0, gy = 0, z, r, len, fill, cap, origin = ITEM_ANCHOR, className }: {
+  axis: 'gx' | 'gy'; gx?: number; gy?: number; z: number; r: number; len: number; fill: string; cap?: string; origin?: Pt; className?: string
+}) {
+  const c = isoLyingCylinder(axis, gx, gy, z, r, len, origin)
+  return (
+    <g className={className}>
+      <polygon points={c.body} fill={shade(fill, FACE_SHADE.left)} {...line} />
+      <polygon points={c.cap} fill={cap ?? fill} {...line} />
     </g>
   )
 }

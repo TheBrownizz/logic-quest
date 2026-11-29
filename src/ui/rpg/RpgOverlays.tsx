@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import { CLASSES, CLASS_LIST } from '../../rpg/catalog'
-import { CLASS_ART } from '../../rpg/classes'
+import { useClassArt } from '../../rpg/classes'
 import { rankTitle } from '../../rpg/derive'
 import type { ClassId, CompanionMood } from '../../rpg/types'
 import { useDialog } from '../account/useDialog'
@@ -11,10 +11,10 @@ import { useRpg, type LevelUp, type Welcome } from './RpgContext'
 
 /** A class's companion alone, for dialogs and the picker. */
 export function CompanionArt({ classId, mood = 'idle', animate }: { classId: ClassId; mood?: CompanionMood; animate: boolean }) {
-  const C = CLASS_ART[classId].Companion
+  const C = useClassArt(classId)?.Companion
   return (
     <svg className={`rpg-art rpg-companion-art${animate ? ' rpg-animate' : ''}`} viewBox="6 6 108 108" aria-hidden="true">
-      <C palette={CLASSES[classId].palette} animate={animate} mood={mood} />
+      {C && <C palette={CLASSES[classId].palette} animate={animate} mood={mood} />}
     </svg>
   )
 }

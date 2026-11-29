@@ -1,10 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { findItem, itemsForClass } from '../../rpg/catalog'
 import type { ItemDef, SlotId } from '../../rpg/types'
 import { useDialog } from '../account/useDialog'
 import { Coin } from './HeaderBar'
 import { useRpg } from './RpgContext'
 import { ItemPreview, SLOT_LABEL } from './TowerView'
+
+/** Selling asks first (review M-8). */
+export const confirmSale = (name: string, refund: number): boolean => window.confirm(`למכור את ${name} ב-${refund} מטבעות?`)
 
 const WHY: Record<string, string> = { funds: 'חסרים מטבעות', negative: 'היתרה שלילית', 'other-class': 'של מחלקה אחרת', unknown: 'לא זמין' }
 
@@ -13,13 +16,22 @@ export function ShopDrawer({ slot, onSlot, onClose }: { slot: SlotId | null; onS
   const panel = useDialog(onClose)
   const { state, save, canBuy, buy, sell, equip, unequip } = useRpg()
   const [msg, setMsg] = useState<string | null>(null)
+  // after an action the row's buttons change: focus stays in the row, on its first enabled button (review M-2)
+  const [focusItem, setFocusItem] = useState<string | null>(null)
+  useEffect(() => {
+    if (!focusItem || !panel.current) return
+    const row = panel.current.querySelector<HTMLElement>(`li[data-item="${focusItem}"]`)
+    ;(row?.querySelector<HTMLElement>('.rpg-shop-actions button:not([disabled])') ?? row)?.focus()
+    setFocusItem(null)
+  }, [save, focusItem, panel])
+  const done = (id: string, text: string) => { setMsg(text); setFocusItem(id) }
   const items = itemsForClass(state.cls.id).filter(i => slot === null || i.slot === slot)
   const row = (i: ItemDef) => {
     const owned = state.owned.has(i.id)
     const equipped = save.rpg.equipped[i.slot] === i.id
     const check = canBuy(i.id)
     return (
-      <li key={i.id} className={`rpg-shop-item${owned ? ' owned' : ''}${equipped ? ' equipped' : ''}`} data-item={i.id}>
+      <li key={i.id} tabIndex={-1} className={`rpg-shop-item${owned ? ' owned' : ''}${equipped ? ' equipped' : ''}`} data-item={i.id}>
         <div className="rpg-shop-preview"><ItemPreview itemId={i.id} classId={state.cls.id} /></div>
         <div className="rpg-shop-body">
           <p className="rpg-shop-name">{i.name}</p>
@@ -31,14 +43,18 @@ export function ShopDrawer({ slot, onSlot, onClose }: { slot: SlotId | null; onS
           </p>
           <div className="row rpg-shop-actions">
             {!owned && (
-              <button className="btn" disabled={!check.ok} onClick={() => { buy(i.id); setMsg(`נקנה: ${i.name}`) }}
-                aria-label={`קנייה: ${i.name}, ${i.price} מטבעות`}>
+              <button className="btn" disabled={!check.ok} onClick={() => { buy(i.id); done(i.id, `נקנה: ${i.name}`) }}
+                aria-label={`קנייה: ${i.name}, ${i.price} מטבעות${check.ok ? '' : ` (לא זמין: ${WHY[check.reason] ?? ''})`}`}>
                 {check.ok ? 'קנייה' : WHY[check.reason] ?? 'קנייה'}
               </button>
             )}
-            {owned && !equipped && <button className="btn" onClick={() => { equip(i.id); setMsg(`הוצב: ${i.name}`) }} aria-label={`הצבה: ${i.name}`}>הצבה</button>}
-            {equipped && <button className="btn ghost" onClick={() => { unequip(i.slot); setMsg(`הורד: ${i.name}`) }} aria-label={`הורדה: ${i.name}`}>הורדה</button>}
-            {owned && <button className="btn ghost danger" onClick={() => { sell(i.id); setMsg(`נמכר: ${i.name} (+${state.refund(i.id)})`) }} aria-label={`מכירה: ${i.name}, ${state.refund(i.id)} מטבעות בחזרה`}>מכירה <span className="mono">+{state.refund(i.id)}</span></button>}
+            {owned && !equipped && <button className="btn" onClick={() => { equip(i.id); done(i.id, `הוצב: ${i.name}`) }} aria-label={`הצבה: ${i.name}`}>הצבה</button>}
+            {equipped && <button className="btn ghost" onClick={() => { unequip(i.slot); done(i.id, `הורד: ${i.name}`) }} aria-label={`הורדה: ${i.name}`}>הורדה</button>}
+            {owned && <button className="btn ghost danger" onClick={() => {
+              const refund = state.refund(i.id)
+              if (!confirmSale(i.name, refund)) return
+              sell(i.id); done(i.id, `נמכר: ${i.name} (+${refund})`)
+            }} aria-label={`מכירה: ${i.name}, ${state.refund(i.id)} מטבעות בחזרה`}>מכירה <span className="mono">+{state.refund(i.id)}</span></button>}
           </div>
         </div>
       </li>
