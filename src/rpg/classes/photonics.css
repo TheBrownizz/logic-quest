@@ -1,0 +1,15 @@
+/* photonics: the class palette (spec 5.4), for both themes. Owned by this class's art task. */
+:root {
+  --rpg-photonics-primary: #2c2f5e;
+  --rpg-photonics-secondary: #44507a;
+  --rpg-photonics-accent: #ff4d6d;
+  --rpg-photonics-glow: #b28cff;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --rpg-photonics-primary: #7f84c2;
+    --rpg-photonics-secondary: #8590b8;
+    --rpg-photonics-accent: #d62f4f;
+    --rpg-photonics-glow: #7a52e0;
+  }
+}

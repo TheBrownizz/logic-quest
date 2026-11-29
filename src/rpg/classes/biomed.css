@@ -1,0 +1,15 @@
+/* biomed: the class palette (spec 5.4), for both themes. Owned by this class's art task. */
+:root {
+  --rpg-biomed-primary: #4f6f77;
+  --rpg-biomed-secondary: #8c5a66;
+  --rpg-biomed-accent: #ff6b7a;
+  --rpg-biomed-glow: #7df9e0;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --rpg-biomed-primary: #a6c6cc;
+    --rpg-biomed-secondary: #c08994;
+    --rpg-biomed-accent: #d93a4b;
+    --rpg-biomed-glow: #14b39a;
+  }
+}

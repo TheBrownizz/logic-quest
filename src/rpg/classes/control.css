@@ -1,0 +1,15 @@
+/* control: the class palette (spec 5.4), for both themes. Owned by this class's art task. */
+:root {
+  --rpg-control-primary: #5a5f4a;
+  --rpg-control-secondary: #c27a2c;
+  --rpg-control-accent: #ffd23f;
+  --rpg-control-glow: #5cf0a0;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --rpg-control-primary: #a3a88f;
+    --rpg-control-secondary: #d48f45;
+    --rpg-control-accent: #c99a00;
+    --rpg-control-glow: #18b56a;
+  }
+}

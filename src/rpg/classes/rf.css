@@ -1,0 +1,15 @@
+/* rf: the class palette (spec 5.4), for both themes. Owned by this class's art task. */
+:root {
+  --rpg-rf-primary: #3d5a73;
+  --rpg-rf-secondary: #6b7f8f;
+  --rpg-rf-accent: #ff5e7a;
+  --rpg-rf-glow: #6ff0ff;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --rpg-rf-primary: #86a3bb;
+    --rpg-rf-secondary: #9eb0be;
+    --rpg-rf-accent: #d83a58;
+    --rpg-rf-glow: #1fb8cc;
+  }
+}

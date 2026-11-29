@@ -1,0 +1,15 @@
+/* dsp: the class palette (spec 5.4), for both themes. Owned by this class's art task. */
+:root {
+  --rpg-dsp-primary: #3e2f5b;
+  --rpg-dsp-secondary: #5b3a4a;
+  --rpg-dsp-accent: #ff7ac8;
+  --rpg-dsp-glow: #7affc4;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --rpg-dsp-primary: #8c79b4;
+    --rpg-dsp-secondary: #9a6a80;
+    --rpg-dsp-accent: #c8408f;
+    --rpg-dsp-glow: #1fb98a;
+  }
+}

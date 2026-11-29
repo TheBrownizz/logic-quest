@@ -1,0 +1,15 @@
+/* device: the class palette (spec 5.4), for both themes. Owned by this class's art task. */
+:root {
+  --rpg-device-primary: #5b4a7a;
+  --rpg-device-secondary: #3c5f7a;
+  --rpg-device-accent: #ff8a4d;
+  --rpg-device-glow: #ffe066;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --rpg-device-primary: #9d8cc0;
+    --rpg-device-secondary: #6f93b0;
+    --rpg-device-accent: #d9622a;
+    --rpg-device-glow: #e0b21a;
+  }
+}

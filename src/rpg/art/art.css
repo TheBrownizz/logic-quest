@@ -1,0 +1,62 @@
+/*
+ * Shared tower-art tokens and the shared furniture's animations (STYLE.md). A class's palette lives in
+ * src/rpg/classes/<id>.css. Every animation runs only under .rpg-animate (the tower turns it off for reduced
+ * motion and for thumbnails), and every keyframe is named rpg-*, so Project 3 can replace them.
+ */
+:root {
+  --rpg-ink: #090d1e;
+  --rpg-shade: #05070f;
+  --rpg-light: #ffffff;
+  --rpg-paper: #eee4cb;
+  --rpg-glass: #a9d8ff;
+  --rpg-metal: #a3acc2;
+  --rpg-night: #0f1838;
+  --rpg-shadow: rgba(3, 5, 14, .38);
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --rpg-ink: #262b45;
+    --rpg-shade: #121530;
+    --rpg-light: #ffffff;
+    --rpg-paper: #fbf4e0;
+    --rpg-glass: #c4e6ff;
+    --rpg-metal: #959eb3;
+    --rpg-night: #1d2754;
+    --rpg-shadow: rgba(24, 28, 60, .2);
+  }
+}
+
+.rpg-art { display: block; width: 100%; height: auto; overflow: visible; direction: ltr; }
+.rpg-art text { font-family: var(--font-mono); }
+
+.rpg-animate .rpg-shared-steam path { animation: rpg-shared-steam 3.4s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+.rpg-animate .rpg-shared-steam path + path { animation-delay: -1.7s; }
+@keyframes rpg-shared-steam {
+  0% { opacity: 0; transform: translateY(3px) scaleY(.7); }
+  35% { opacity: .9; }
+  100% { opacity: 0; transform: translateY(-7px) scaleY(1.15); }
+}
+.rpg-animate .rpg-shared-lean { animation: rpg-shared-lean 7s ease-in-out infinite; transform-box: fill-box; transform-origin: 0% 100%; }
+@keyframes rpg-shared-lean {
+  0%, 62%, 100% { transform: rotate(0deg); }
+  70%, 86% { transform: rotate(-14deg); }
+}
+.rpg-animate .rpg-shared-sway { animation: rpg-shared-sway 6s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 0%; }
+@keyframes rpg-shared-sway {
+  0%, 100% { transform: rotate(-1.6deg); }
+  50% { transform: rotate(1.6deg); }
+}
+.rpg-animate .rpg-shared-beam { animation: rpg-shared-breathe 4s ease-in-out infinite; }
+@keyframes rpg-shared-breathe {
+  0%, 100% { opacity: .55; }
+  50% { opacity: 1; }
+}
+.rpg-animate .rpg-shared-medallion { animation: rpg-shared-glow 5s ease-in-out infinite; }
+@keyframes rpg-shared-glow {
+  0%, 100% { opacity: .45; }
+  50% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rpg-animate, .rpg-animate * { animation: none !important; transition: none !important; }
+}

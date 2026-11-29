@@ -1,0 +1,15 @@
+/* vlsi: the class palette (spec 5.4), for both themes. Owned by this class's art task. */
+:root {
+  --rpg-vlsi-primary: #6d7a99;
+  --rpg-vlsi-secondary: #2f3f63;
+  --rpg-vlsi-accent: #36e2c6;
+  --rpg-vlsi-glow: #8af7ff;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --rpg-vlsi-primary: #b8c4dc;
+    --rpg-vlsi-secondary: #5a6d96;
+    --rpg-vlsi-accent: #0fa58f;
+    --rpg-vlsi-glow: #22c3d6;
+  }
+}

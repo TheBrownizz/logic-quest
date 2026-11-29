@@ -1,0 +1,15 @@
+/* embedded: the class palette (spec 5.4), for both themes. Owned by this class's art task. */
+:root {
+  --rpg-embedded-primary: #234a3a;
+  --rpg-embedded-secondary: #3f3f4f;
+  --rpg-embedded-accent: #f2c94c;
+  --rpg-embedded-glow: #39ff88;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --rpg-embedded-primary: #6fa58c;
+    --rpg-embedded-secondary: #77778d;
+    --rpg-embedded-accent: #c79a12;
+    --rpg-embedded-glow: #0b8f4a;
+  }
+}

@@ -1,0 +1,81 @@
+/* theorist: the palette (stone, oak, brass, candlelight) and the animations of the sample class. */
+:root {
+  --rpg-theorist-primary: #4b5275;
+  --rpg-theorist-secondary: #7a4f33;
+  --rpg-theorist-accent: #d7a443;
+  --rpg-theorist-glow: #ffd88a;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --rpg-theorist-primary: #a0a6c4;
+    --rpg-theorist-secondary: #a36d45;
+    --rpg-theorist-accent: #b07d1f;
+    --rpg-theorist-glow: #f0b445;
+  }
+}
+
+/* background: stars twinkle */
+.rpg-animate .rpg-theorist-stars circle { animation: rpg-theorist-twinkle 3.6s ease-in-out infinite; }
+@keyframes rpg-theorist-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+
+/* chalkboard: the underline and the tick are drawn, held, wiped */
+.rpg-theorist-chalk { stroke-dasharray: 100; stroke-dashoffset: 0; }
+.rpg-animate .rpg-theorist-chalk { animation: rpg-theorist-chalk 7s ease-in-out infinite; }
+@keyframes rpg-theorist-chalk {
+  0% { stroke-dashoffset: 100; opacity: 1; }
+  35%, 80% { stroke-dashoffset: 0; opacity: 1; }
+  92%, 100% { stroke-dashoffset: 0; opacity: 0; }
+}
+
+/* astrolabe: the rete turns like the sky, once a minute */
+.rpg-animate .rpg-theorist-rete { animation: rpg-theorist-rete 60s linear infinite; transform-box: fill-box; transform-origin: 50% 50%; }
+@keyframes rpg-theorist-rete { to { transform: rotate(360deg); } }
+
+/* books: a page turns over the spine */
+.rpg-theorist-page { opacity: 0; }
+.rpg-animate .rpg-theorist-page { animation: rpg-theorist-page 6s ease-in-out infinite; transform-box: fill-box; transform-origin: 0% 50%; }
+@keyframes rpg-theorist-page {
+  0%, 62% { transform: scaleX(1); opacity: 0; }
+  64% { opacity: 1; }
+  78% { transform: scaleX(.05); }
+  92% { transform: scaleX(-1); opacity: 1; }
+  100% { transform: scaleX(-1); opacity: 0; }
+}
+
+/* globe: the continents roll past (one turn every 18 s) */
+.rpg-animate .rpg-theorist-globe-spin { animation: rpg-theorist-spin 18s linear infinite; }
+@keyframes rpg-theorist-spin { from { transform: translateX(0); } to { transform: translateX(-88px); } }
+
+/* candle: the flame flickers, its halo with it */
+.rpg-animate .rpg-theorist-flame { animation: rpg-theorist-flicker 1.9s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 85%; }
+@keyframes rpg-theorist-flicker {
+  0%, 100% { transform: scale(1, 1) skewX(0deg); opacity: 1; }
+  20% { transform: scale(.94, 1.07) skewX(-3deg); opacity: .9; }
+  45% { transform: scale(1.04, .95) skewX(2deg); opacity: 1; }
+  70% { transform: scale(.97, 1.04) skewX(-1deg); opacity: .85; }
+}
+
+/* telescope: scans the sky, a few degrees each way */
+.rpg-animate .rpg-theorist-scope { animation: rpg-theorist-scan 11s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 50%; }
+@keyframes rpg-theorist-scan { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(5deg); } }
+
+/* the owl: idle blinks and bobs; react tilts the head and hops; celebrate flaps and sparkles */
+.rpg-theorist-owl-lids ellipse { transform: scaleY(0); transform-box: fill-box; transform-origin: 50% 0%; }
+.rpg-theorist-owl-sparks { opacity: 0; }
+.rpg-theorist-owl-head, .rpg-theorist-owl-hop, .rpg-theorist-owl-wing-l, .rpg-theorist-owl-wing-r { transform-box: fill-box; }
+.rpg-animate .rpg-theorist-owl-lids ellipse { animation: rpg-theorist-blink 5s infinite; }
+@keyframes rpg-theorist-blink { 0%, 92%, 100% { transform: scaleY(0); } 95% { transform: scaleY(1); } }
+.rpg-animate .is-idle .rpg-theorist-owl-hop { animation: rpg-theorist-bob 4s ease-in-out infinite; }
+@keyframes rpg-theorist-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.5px); } }
+.rpg-animate .is-react .rpg-theorist-owl-head { animation: rpg-theorist-tilt 1.2s ease-in-out; transform-origin: 50% 90%; }
+@keyframes rpg-theorist-tilt { 0%, 100% { transform: rotate(0deg); } 30% { transform: rotate(-16deg); } 65% { transform: rotate(10deg); } }
+.rpg-animate .is-react .rpg-theorist-owl-hop { animation: rpg-theorist-hop .6s ease-out 2; }
+@keyframes rpg-theorist-hop { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-7px); } }
+.rpg-animate .is-celebrate .rpg-theorist-owl-hop { animation: rpg-theorist-hop .7s ease-out infinite; }
+.rpg-animate .is-celebrate .rpg-theorist-owl-wing-l { animation: rpg-theorist-flap-l .35s ease-in-out infinite alternate; transform-origin: 100% 20%; }
+.rpg-animate .is-celebrate .rpg-theorist-owl-wing-r { animation: rpg-theorist-flap-r .35s ease-in-out infinite alternate; transform-origin: 0% 20%; }
+@keyframes rpg-theorist-flap-l { to { transform: rotate(38deg); } }
+@keyframes rpg-theorist-flap-r { to { transform: rotate(-38deg); } }
+.is-celebrate .rpg-theorist-owl-sparks { opacity: 1; }
+.rpg-animate .is-celebrate .rpg-theorist-owl-sparks path { animation: rpg-theorist-twinkle .8s ease-in-out infinite; }
+.rpg-animate .is-celebrate .rpg-theorist-owl-sparks path:nth-child(2n) { animation-delay: -.4s; }

@@ -1,0 +1,15 @@
+/* power: the class palette (spec 5.4), for both themes. Owned by this class's art task. */
+:root {
+  --rpg-power-primary: #5d6470;
+  --rpg-power-secondary: #8a6a2f;
+  --rpg-power-accent: #ffcc33;
+  --rpg-power-glow: #7fd7ff;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --rpg-power-primary: #9aa1ad;
+    --rpg-power-secondary: #b08a45;
+    --rpg-power-accent: #c99a00;
+    --rpg-power-glow: #2aa7e0;
+  }
+}
