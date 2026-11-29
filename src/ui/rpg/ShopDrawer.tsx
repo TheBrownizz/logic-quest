@@ -1,0 +1,65 @@
+import { useState } from 'react'
+import { findItem, itemsForClass, refundOf } from '../../rpg/catalog'
+import type { ItemDef, SlotId } from '../../rpg/types'
+import { useDialog } from '../account/useDialog'
+import { Coin } from './HeaderBar'
+import { useRpg } from './RpgContext'
+import { ItemPreview, SLOT_LABEL } from './TowerView'
+
+const WHY: Record<string, string> = { funds: 'חסרים מטבעות', negative: 'היתרה שלילית', 'other-class': 'של מחלקה אחרת', unknown: 'לא זמין' }
+
+/** The shop (spec 5.5): every item of the class and the shared furniture, or only those of one slot. */
+export function ShopDrawer({ slot, onSlot, onClose }: { slot: SlotId | null; onSlot: (s: SlotId | null) => void; onClose: () => void }) {
+  const panel = useDialog(onClose)
+  const { state, save, canBuy, buy, sell, equip, unequip } = useRpg()
+  const [msg, setMsg] = useState<string | null>(null)
+  const items = itemsForClass(state.cls.id).filter(i => slot === null || i.slot === slot)
+  const row = (i: ItemDef) => {
+    const owned = state.owned.has(i.id)
+    const equipped = save.rpg.equipped[i.slot] === i.id
+    const check = canBuy(i.id)
+    return (
+      <li key={i.id} className={`rpg-shop-item${owned ? ' owned' : ''}${equipped ? ' equipped' : ''}`} data-item={i.id}>
+        <div className="rpg-shop-preview"><ItemPreview itemId={i.id} classId={state.cls.id} /></div>
+        <div className="rpg-shop-body">
+          <p className="rpg-shop-name">{i.name}</p>
+          <p className="muted rpg-shop-desc">{i.desc}</p>
+          <p className="rpg-shop-meta">
+            <span className="rpg-price"><Coin size={14} /><span className="mono">{i.price}</span></span>
+            <span className="muted">· {SLOT_LABEL[i.slot]}</span>
+            {equipped ? <span className="rpg-tag on">מוצב</span> : owned ? <span className="rpg-tag">בבעלותך</span> : null}
+          </p>
+          <div className="row rpg-shop-actions">
+            {!owned && (
+              <button className="btn" disabled={!check.ok} onClick={() => { buy(i.id); setMsg(`נקנה: ${i.name}`) }}
+                aria-label={`קנייה: ${i.name}, ${i.price} מטבעות`}>
+                {check.ok ? 'קנייה' : WHY[check.reason] ?? 'קנייה'}
+              </button>
+            )}
+            {owned && !equipped && <button className="btn" onClick={() => { equip(i.id); setMsg(`הוצב: ${i.name}`) }} aria-label={`הצבה: ${i.name}`}>הצבה</button>}
+            {equipped && <button className="btn ghost" onClick={() => { unequip(i.slot); setMsg(`הורד: ${i.name}`) }} aria-label={`הורדה: ${i.name}`}>הורדה</button>}
+            {owned && <button className="btn ghost danger" onClick={() => { sell(i.id); setMsg(`נמכר: ${i.name} (+${refundOf(i)})`) }} aria-label={`מכירה: ${i.name}, ${refundOf(i)} מטבעות בחזרה`}>מכירה <span className="mono">+{refundOf(i)}</span></button>}
+          </div>
+        </div>
+      </li>
+    )
+  }
+  const filterName = slot ? (findItem(save.rpg.equipped[slot] ?? '')?.name ?? SLOT_LABEL[slot]) : null
+  return (
+    <div className="overlay rpg-drawer-overlay" onClick={onClose}>
+      <aside className="rpg-drawer" ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="shop-title" data-testid="shop" onClick={e => e.stopPropagation()}>
+        <header className="rpg-drawer-head">
+          <h2 id="shop-title">חנות</h2>
+          <span className={`rpg-balance${state.balance < 0 ? ' negative' : ''}`}><Coin size={16} /><span className="mono" data-testid="shop-balance">{state.balance}</span><span className="sr-only">מטבעות</span></span>
+          <button className="btn ghost rpg-close" onClick={onClose} aria-label="סגירת החנות">✕</button>
+        </header>
+        {slot && (
+          <p className="rpg-filter">מציג: <strong>{SLOT_LABEL[slot]}</strong>{filterName && filterName !== SLOT_LABEL[slot] ? ` (${filterName})` : ''} <button className="btn ghost" onClick={() => onSlot(null)}>הכול</button></p>
+        )}
+        {state.balance < 0 && <p className="err rpg-neg">היתרה שלילית (קניות בשני מכשירים). אפשר לקנות שוב כשתרוויח מטבעות.</p>}
+        <p role="status" className="ok rpg-shop-msg">{msg}</p>
+        <ul className="rpg-shop-list">{items.map(row)}</ul>
+      </aside>
+    </div>
+  )
+}

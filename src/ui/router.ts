@@ -11,6 +11,8 @@ export type Route =
   | { name: 'boss' }
   | { name: 'exam'; mode: 'full' | 'short' }
   | { name: 'privacy' }
+  | { name: 'tower' }
+  | { name: 'profile' }
   | { name: 'notfound' }
 
 export function parseHash(hash: string): Route {
@@ -29,6 +31,8 @@ export function parseHash(hash: string): Route {
   if (a === 'boss' && parts.length === 1) return { name: 'boss' }
   if (a === 'exam' && (b === 'full' || b === 'short') && parts.length === 2) return { name: 'exam', mode: b }
   if (a === 'privacy' && parts.length === 1) return { name: 'privacy' }
+  if (a === 'tower' && parts.length === 1) return { name: 'tower' }
+  if (a === 'profile' && parts.length === 1) return { name: 'profile' }
   return { name: 'notfound' }
 }
 
@@ -58,6 +62,8 @@ export const hrefs = {
   boss: '#/boss',
   exam: (mode: 'full' | 'short') => `#/exam/${mode}`,
   privacy: '#/privacy',
+  tower: '#/tower',
+  profile: '#/profile',
 }
 
 export function useRoute(): Route {

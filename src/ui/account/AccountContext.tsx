@@ -98,7 +98,7 @@ function AttachGate({ user, guest, getEngine }: { user: AccountUser; guest: Prog
   const remember = () => uiSet(attachKey(user.id), String(offer.savedAt ?? 0))
   const attach = () => {
     // The guest save has its own reset generation; join it to the account's so the merge is not a wholesale pick.
-    update(d => mergeSaves(d, { ...offer, resetGen: d.resetGen ?? 0 }))
+    update(d => mergeSaves(d, { ...offer, resetGen: d.resetGen ?? 0 }), { quiet: true }) // like an import: no "+XP" toasts
     setOffer(null)
     void getEngine()?.flush().then(ok => { if (ok) remember() }) // not uploaded yet: ask again next time (merging again is harmless)
   }
