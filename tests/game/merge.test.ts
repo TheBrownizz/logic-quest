@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { mergeSaves, MERGE_RULES } from '../../src/game/merge'
+import { mergeSaves, MERGE_RULES, RPG_MERGE_RULES } from '../../src/game/merge'
+import { emptyRpg } from '../../src/rpg/data'
+import type { RpgData } from '../../src/rpg/types'
 import { applyUpdate, emptySave, LocalProgressStore, MAX_EXAM_ATTEMPTS, parseSave, SAVE_KEY, type ExamAttempt, type SaveData } from '../../src/game/progress'
 import type { Chip, Circuit, GateKind } from '../../src/logic/circuit'
 
@@ -44,7 +46,58 @@ const FIXTURES: Record<keyof SaveData, Fixture> = {
     check: m => expect(m.exams.attempts).toEqual([att(1, 40), att(2, 55), att(3, 70, 'short')]) },
   savedAt: { local: { savedAt: 3 }, remote: { savedAt: 9 }, check: m => expect(m.savedAt).toBe(9) },
   resetGen: { local: { resetGen: 2 }, remote: { resetGen: 2 }, check: m => expect(m.resetGen).toBe(2) },
+  rpg: { local: { rpg: { ...emptyRpg(), purchases: [{ itemId: 'shared.desk', at: 1 }] } }, remote: { rpg: { ...emptyRpg(), purchases: [{ itemId: 'shared.rug', at: 2 }] } },
+    check: m => expect(m.rpg.purchases.map(p => p.itemId).sort()).toEqual(['shared.desk', 'shared.rug']) },
 }
+
+/** The same, one fixture per field of SaveData.rpg (RPG_MERGE_RULES is typed over RpgData, so a new field needs both). */
+type RpgFixture = { local: Partial<RpgData>; remote: Partial<RpgData>; check: (m: RpgData) => void }
+const owns = (...ids: string[]) => ids.map((itemId, i) => ({ itemId, at: i + 1 }))
+const RPG_FIXTURES: Record<keyof RpgData, RpgFixture> = {
+  classId: { local: { classId: 'rf', classAt: 5 }, remote: { classId: 'dsp', classAt: 9 }, check: m => expect(m.classId).toBe('dsp') },
+  classAt: { local: { classId: 'rf', classAt: 5 }, remote: { classId: 'dsp', classAt: 9 }, check: m => expect(m.classAt).toBe(9) },
+  purchases: { local: { purchases: [{ itemId: 'shared.desk', at: 1 }, { itemId: 'shared.rug', at: 3 }] }, remote: { purchases: [{ itemId: 'shared.desk', at: 1 }, { itemId: 'shared.desk', at: 2 }] },
+    check: m => expect(m.purchases).toEqual([{ itemId: 'shared.desk', at: 1 }, { itemId: 'shared.desk', at: 2 }, { itemId: 'shared.rug', at: 3 }]) },
+  sales: { local: { purchases: owns('shared.desk'), sales: [{ itemId: 'shared.desk', at: 7 }] }, remote: { purchases: owns('shared.desk'), sales: [{ itemId: 'shared.desk', at: 8 }] },
+    check: m => expect(m.sales).toEqual([{ itemId: 'shared.desk', at: 7 }, { itemId: 'shared.desk', at: 8 }]) },
+  equipped: { local: { purchases: owns('shared.desk', 'shared.rug'), equipped: { ...emptyRpg().equipped, desk: 'shared.desk' }, equippedAt: 4 },
+    remote: { purchases: owns('shared.desk', 'shared.rug'), equipped: { ...emptyRpg().equipped, rug: 'shared.rug' }, equippedAt: 6 },
+    check: m => expect([m.equipped.desk, m.equipped.rug]).toEqual([null, 'shared.rug']) },
+  equippedAt: { local: { equippedAt: 4 }, remote: { equippedAt: 6 }, check: m => expect(m.equippedAt).toBe(6) },
+  xpFloor: { local: { xpFloor: 900 }, remote: { xpFloor: 400 }, check: m => expect(m.xpFloor).toBe(900) },
+  earnedFloor: { local: { earnedFloor: 10 }, remote: { earnedFloor: 70 }, check: m => expect(m.earnedFloor).toBe(70) },
+  seenLevel: { local: { seenLevel: 3 }, remote: {}, check: m => expect(m.seenLevel).toBe(3) },
+}
+
+describe('every SaveData.rpg field has an executable rule (typed per-field fixtures)', () => {
+  it('has a rule and a fixture for every RpgData field', () => {
+    const fields = ['classId', 'classAt', 'purchases', 'sales', 'equipped', 'equippedAt', 'xpFloor', 'earnedFloor', 'seenLevel']
+    expect(Object.keys(RPG_MERGE_RULES).sort()).toEqual([...fields].sort())
+    expect(Object.keys(RPG_FIXTURES).sort()).toEqual([...fields].sort())
+    for (const rule of Object.values(RPG_MERGE_RULES)) expect(typeof rule).toBe('function')
+  })
+  for (const [field, fx] of Object.entries(RPG_FIXTURES)) {
+    it(`rpg.${field}`, () => {
+      const l = mk({ rpg: { ...emptyRpg(), ...fx.local } }), r = mk({ rpg: { ...emptyRpg(), ...fx.remote } })
+      fx.check(mergeSaves(l, r).rpg)
+      fx.check(mergeSaves(r, l).rpg)
+    })
+  }
+  it('rpg: a class chosen at the same moment resolves the same either way round', () => {
+    const l = mk({ rpg: { ...emptyRpg(), classId: 'rf', classAt: 5 } }), r = mk({ rpg: { ...emptyRpg(), classId: 'dsp', classAt: 5 } })
+    expect(mergeSaves(l, r).rpg).toEqual(mergeSaves(r, l).rpg)
+  })
+  it('rpg: an equipped item the merged events no longer own becomes null', () => {
+    const l = mk({ rpg: { ...emptyRpg(), purchases: owns('shared.desk'), equipped: { ...emptyRpg().equipped, desk: 'shared.desk' }, equippedAt: 9 } })
+    const r = mk({ rpg: { ...emptyRpg(), purchases: owns('shared.desk'), sales: [{ itemId: 'shared.desk', at: 5 }], equippedAt: 2 } })
+    expect(mergeSaves(l, r).rpg.equipped.desk).toBeNull()
+  })
+  it('a reset (higher resetGen) wipes rpg too', () => {
+    const old = mk({ resetGen: 0, rpg: { ...emptyRpg(), purchases: owns('shared.desk'), classId: 'rf', classAt: 1, seenLevel: 4 } })
+    const reset = mk({ resetGen: 1 })
+    expect(mergeSaves(old, reset).rpg).toEqual(emptyRpg())
+  })
+})
 
 describe('every SaveData field keeps what both sides hold (typed per-field fixtures)', () => {
   it('has a fixture for every field of emptySave()', () => {
@@ -184,6 +237,17 @@ function randSave(r: () => number): SaveData {
   }
   s.exams.attempts = Array.from({ length: Math.floor(r() * 4) }, () => att(Math.floor(r() * 10), Math.floor(r() * 25)))
   s.knowledge = [...new Set(s.knowledge)]
+  const items = ['shared.desk', 'shared.rug', 'theorist.globe', 'theorist.telescope', 'rf.dish', 'gone.item']
+  const evs = () => Array.from({ length: Math.floor(r() * 4) }, () => ({ itemId: items[Math.floor(r() * items.length)], at: Math.floor(r() * 8) }))
+  const slots = ['desk', 'rug', 'sig4', 'sig6', 'sig3'] as const
+  s.rpg = {
+    ...emptyRpg(), purchases: evs(), sales: evs(),
+    equipped: { ...emptyRpg().equipped, ...Object.fromEntries(slots.filter(() => r() < 0.5).map((sl, i) => [sl, items[i]])) },
+    xpFloor: Math.floor(r() * 300), earnedFloor: Math.floor(r() * 50),
+  }
+  if (r() < 0.5) { s.rpg.classId = (['rf', 'theorist', 'dsp'] as const)[Math.floor(r() * 3)]; s.rpg.classAt = Math.floor(r() * 3) }
+  if (r() < 0.5) s.rpg.equippedAt = Math.floor(r() * 3)
+  if (r() < 0.5) s.rpg.seenLevel = 1 + Math.floor(r() * 4)
   if (r() < 0.5) (s as unknown as Record<string, unknown>).future = Math.floor(r() * 9)
   s.savedAt = Math.floor(r() * 5)
   return parseSave(s) as SaveData
@@ -204,6 +268,10 @@ function assertNoLoss(m: SaveData, x: SaveData) {
   for (const id of Object.keys(x.drafts)) expect(m.drafts[id]).toBeDefined()
   for (const id of Object.keys(x.helped)) expect(m.helped[id]).toBe(true)
   for (const a of x.exams.attempts) expect(m.exams.attempts.some(b => b.at === a.at)).toBe(true) // < 20 attempts here
+  for (const e of x.rpg.purchases) expect(m.rpg.purchases).toContainEqual(e)
+  for (const e of x.rpg.sales) expect(m.rpg.sales).toContainEqual(e)
+  expect(m.rpg.xpFloor).toBeGreaterThanOrEqual(x.rpg.xpFloor)
+  expect(m.rpg.earnedFloor).toBeGreaterThanOrEqual(x.rpg.earnedFloor)
 }
 
 describe('mergeSaves properties (seeded)', () => {
@@ -308,7 +376,7 @@ describe('regressions from review', () => {
     expect(mergeSaves(mk({ chips: { FA: broken } }), mk({ chips: { FA: good } })).chips.FA).toEqual(good)
   })
   it('I3: a malformed side is ignored, the valid side kept', () => {
-    const good = mk({ knowledge: ['k'], savedAt: 7 })
+    const good = parseSave(mk({ knowledge: ['k'], savedAt: 7 }))!
     const bad: unknown[] = [null, {}, { version: 1, knowledge: 5 }, { version: 1, chips: { X: { name: 'X', inputs: [], outputs: [] } } }, 'x']
     for (const b of bad) {
       expect(() => mergeSaves(good, b as SaveData)).not.toThrow()

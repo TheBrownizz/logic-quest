@@ -1,4 +1,7 @@
 import type { Chip, Circuit } from '../logic/circuit'
+import { emptyRpg, normalizeRpg } from '../rpg/data'
+import { raiseFloors } from '../rpg/derive'
+import type { RpgData } from '../rpg/types'
 
 export interface RoomResult { solved: boolean; optimal: boolean; noHints: boolean }
 /**
@@ -40,6 +43,12 @@ export interface SaveData {
    * generations takes the higher one wholesale, so a reset reaches every device and old progress can't flow back.
    */
   resetGen?: number
+  /**
+   * The RPG layer (src/rpg, spec 5.3 and 5.9): the class, purchase and sale events, equipped items and the
+   * high-water marks. XP and earned coins are derived from the fields above, never stored. Optional in stored
+   * saves; loaded as emptyRpg(), with the floors raised to what the save shows.
+   */
+  rpg: RpgData
 }
 export interface ProgressStore {
   /** The storage key of a local store (per-owner), when it has one; used to react to other tabs' writes. */
@@ -58,11 +67,13 @@ export const SAVE_KEY = 'logic-quest-save'
 export const BACKUP_KEY = 'logic-quest-save-backup'
 
 export function emptySave(): SaveData {
-  return { version: 1, rooms: {}, chips: {}, drafts: {}, knowledge: [], bestRun: {}, flagged: [], helped: {}, lessons: {}, openStages: [], exams: { attempts: [] }, savedAt: 0, resetGen: 0 }
+  return { version: 1, rooms: {}, chips: {}, drafts: {}, knowledge: [], bestRun: {}, flagged: [], helped: {}, lessons: {}, openStages: [], exams: { attempts: [] }, savedAt: 0, resetGen: 0, rpg: emptyRpg() }
 }
 
 /** Fields that say nothing about what the player did (so they never count as progress). */
-const META_FIELDS: (keyof SaveData)[] = ['version', 'savedAt', 'resetGen']
+const META_FIELDS: (keyof SaveData)[] = ['version', 'savedAt', 'resetGen',
+  // the class, the high-water marks and seenLevel are not progress; coins to buy anything come from fields that are
+  'rpg']
 
 function nonEmpty(v: unknown): boolean {
   if (Array.isArray(v)) return v.length > 0
@@ -163,7 +174,7 @@ function normalize(v: unknown): SaveData | null {
   if (!isObj(bestRun) || !Object.values(bestRun).every(n => typeof n === 'number' && Number.isFinite(n))) return null
   const savedAt = typeof v.savedAt === 'number' && Number.isFinite(v.savedAt) ? v.savedAt : 0
   const resetGen = typeof v.resetGen === 'number' && Number.isInteger(v.resetGen) && v.resetGen >= 0 ? v.resetGen : 0
-  return { ...v, version: 1, savedAt, resetGen, rooms: rooms as SaveData['rooms'], chips: filterEntries(chips, validChipEntry), drafts: filterEntries(drafts, validCircuit), knowledge: uniq(knowledge), bestRun: bestRun as SaveData['bestRun'], flagged: uniq(flagged), helped, lessons, openStages, exams: normalizeExams(v.exams) }
+  return raiseFloors({ ...v, version: 1, savedAt, resetGen, rooms: rooms as SaveData['rooms'], chips: filterEntries(chips, validChipEntry), drafts: filterEntries(drafts, validCircuit), knowledge: uniq(knowledge), bestRun: bestRun as SaveData['bestRun'], flagged: uniq(flagged), helped, lessons, openStages, exams: normalizeExams(v.exams), rpg: normalizeRpg(v.rpg) })
 }
 
 export interface LocalStoreOptions { key?: string; storage?: Storage }
@@ -248,7 +259,8 @@ export class LocalProgressStore implements ProgressStore {
  * `current` is this tab's in-memory save, used when storage has nothing newer (or can't be read).
  */
 export function applyUpdate(store: ProgressStore, current: SaveData, fn: (d: SaveData) => SaveData): SaveData {
-  const next = { ...fn(store.latest(current)), savedAt: Date.now() }
+  // the RPG high-water marks follow every write (spec 5.9.3), so the XP shown never goes down mid-session
+  const next = raiseFloors({ ...fn(store.latest(current)), savedAt: Date.now() })
   store.save(next)
   return next
 }
