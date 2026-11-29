@@ -35,11 +35,24 @@ export function FlyTo({ to, fly, duration = 0.4, onLand, ghost, children, classN
   const [flight, setFlight] = useState<Flight | null>(null)
   const landRef = useRef(onLand)
   landRef.current = onLand
+  /** Landed (or nothing to fly): never launch or land again. */
   const landed = useRef(false)
-  const land = () => { if (landed.current) return; landed.current = true; setFlight(null); landRef.current?.() }
+  /**
+   * Mounted right now. Set in an effect body and cleared in its cleanup, so React StrictMode's simulated
+   * unmount + remount (dev) leaves it true; a one-way "unmounted" flag would stay set and block every launch.
+   */
+  const alive = useRef(false)
+  useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
+  const land = () => {
+    if (landed.current || !alive.current) return
+    landed.current = true
+    setFlight(null)
+    landRef.current?.()
+  }
 
   useLayoutEffect(() => {
     if (!fly || landed.current) return
+    alive.current = true // layout effects run before the alive effect on mount
     const a = ref.current?.getBoundingClientRect()
     const b = flyTargetElement(to)?.getBoundingClientRect()
     if (reduced || !a || !b || !a.width || !b.width) { land(); return }
@@ -61,9 +74,6 @@ export function FlyTo({ to, fly, duration = 0.4, onLand, ghost, children, classN
     const t = setTimeout(land, ms(duration) + 120)
     return () => { clearTimeout(t); an?.cancel() }
   }, [flight])
-
-  // unmounted mid-flight: the ghost goes with it (the owner releases its holds)
-  useEffect(() => () => { landed.current = true }, [])
 
   return (
     <>

@@ -162,10 +162,12 @@ export function GateToy({ config, onState, reducedMotion }: WidgetProps<GateToyC
           <m.g className={`gt-lamp${lamp === 1 ? ' on' : ''}`} data-testid="gt-lamp" data-shown={lamp} aria-label={`נורה: ${out}`} role="img"
             {...bumpProps(still ? 0 : run?.n ?? 0)}>
             <circle className="gt-bulb" cx={LAMP_X} cy={cy} r={22} />
-            <m.circle className="gt-bulb-on" cx={LAMP_X} cy={cy} r={22} initial={false} animate={{ opacity: lamp === 1 ? 1 : 0 }} transition={{ duration: dur.fast }} />
+            <m.circle className="gt-bulb-on" cx={LAMP_X} cy={cy} r={22} initial={false} animate={{ opacity: lamp === 1 ? 1 : 0 }} transition={{ duration: still ? 0 : dur.fast }} />
             <text className="gt-lamp-val" x={LAMP_X} y={cy + 7} textAnchor="middle">{lamp}</text>
           </m.g>
         </g>
+        {/* warm-up: Motion's first animation pays a one-time setup (~50ms at 4x CPU throttle); pay it on mount, not on the first toggle */}
+        {!still && <m.circle r={0} aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 0.01 }} transition={{ duration: 0.01 }} />}
         <text className="gt-var" x={LAMP_X} y={cy - 32} textAnchor="middle">F</text>
         {vars.map((v, i) => <Switch key={v} name={v} y={ys[i]} on={state.inputs[v] === 1} onToggle={() => toggle(v)} />)}
       </svg>

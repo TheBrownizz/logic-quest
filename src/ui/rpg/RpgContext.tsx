@@ -18,8 +18,11 @@ export const POPUPS_KEY = 'lq-ui:rpg-popups'
 const popupsOff = () => uiGet(POPUPS_KEY) === 'off'
 
 export interface Toast { id: number; xp: number; coins: number }
-/** What the player's last update touching a room gained (the room-solved celebration shows it). */
-export interface RoomGain { xp: number; coins: number; at: number }
+/**
+ * What the player's last update touching a room gained (the room-solved celebration shows it). `levelUp`:
+ * that update raised the level (the header must then show the new level at once, with the level-up dialog).
+ */
+export interface RoomGain { xp: number; coins: number; at: number; levelUp: boolean }
 export interface LevelUp { from: number; to: number; rankFrom: Rank; rankTo: Rank; coins: number }
 export interface Welcome { xp: number; coins: number; level: number }
 
@@ -119,8 +122,9 @@ export function RpgProvider({ children }: { children: ReactNode }) {
     const xp = shownXp(after) - shownXp(before)
     const coins = shownEarned(after) - shownEarned(before)
     const at = Date.now()
+    const levelUp = levelFor(shownXp(after)) > levelFor(shownXp(before))
     for (const id of Object.keys(after.rooms)) {
-      if (after.rooms[id] !== before.rooms[id]) gains.current.set(id, { xp: Math.max(0, xp), coins: Math.max(0, coins), at })
+      if (after.rooms[id] !== before.rooms[id]) gains.current.set(id, { xp: Math.max(0, xp), coins: Math.max(0, coins), at, levelUp })
     }
     if (xp > 0 || coins > 0) {
       const now = at

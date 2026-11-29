@@ -22,6 +22,29 @@ const runningAnims = (page: Page, sel: string, subtree = true) => page.evaluate(
 const moves = (anims: { frames: { transform?: string }[] }[]) =>
   anims.some(a => a.frames.some(f => f.transform && !/^(none|translateX\(0(px)?\)|translate\(0(px)?, 0(px)?\) scale\(1\)|scale\(1\))$/.test(f.transform)))
 
+/**
+ * Records, in a rAF loop started before the navigation, the first keyframe transform of every page
+ * transition that runs (robust to load: nothing has to be caught inside the 320ms window from the test side).
+ */
+const recordPageAnims = (page: Page) => page.evaluate(() => {
+  const w = window as unknown as { __pageAnims: (string | null)[]; __pageGen: number }
+  const gen = w.__pageGen = (w.__pageGen ?? 0) + 1
+  w.__pageAnims = []
+  const seen = new WeakSet<Animation>(Array.from(document.querySelectorAll('[data-motion="page"]')).flatMap(el => el.getAnimations()))
+  const t0 = performance.now()
+  const tick = () => {
+    if (w.__pageGen !== gen) return // a newer recorder took over
+    for (const el of document.querySelectorAll('[data-motion="page"]')) for (const a of el.getAnimations()) {
+      if (seen.has(a)) continue
+      seen.add(a)
+      w.__pageAnims.push(((a.effect as KeyframeEffect).getKeyframes()[0]?.transform as string | undefined) ?? null)
+    }
+    if (performance.now() - t0 < 4000) requestAnimationFrame(tick)
+  }
+  tick()
+})
+const pageAnims = (page: Page) => page.evaluate(() => (window as unknown as { __pageAnims: (string | null)[] }).__pageAnims)
+
 async function solveRoom(page: Page) {
   await page.getByTestId('number-input').fill('10110101')
   await page.getByRole('button', { name: 'בדוק' }).click()
@@ -33,16 +56,16 @@ test.describe('page transitions', () => {
     await seed(page, unlockedSave())
     await page.goto('/#/')
     await expect(page.locator('[data-motion="page"]')).toHaveAttribute('data-direction', '0') // first load: no transition
+    await recordPageAnims(page)
     await page.locator('a.world-card').first().click()
     await expect(page.locator('[data-motion="page"]')).toHaveAttribute('data-direction', '1')
-    const fwd = await runningAnims(page, '[data-motion="page"]', false)
-    expect(fwd.length).toBeGreaterThan(0)
-    expect(fwd[0].frames[0].transform).toMatch(/translateX\(24px\)/)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+    await expect.poll(() => pageAnims(page)).toEqual(['translateX(24px)'])
+    await expect.poll(() => runningAnims(page, '[data-motion="page"]', false).then(a => a.length)).toBe(0)
+    await recordPageAnims(page)
     await page.goBack()
     await expect(page.locator('[data-motion="page"]')).toHaveAttribute('data-direction', '-1')
-    const back = await runningAnims(page, '[data-motion="page"]', false)
-    expect(back[0]?.frames[0].transform).toMatch(/translateX\(-24px\)/)
+    await expect.poll(() => pageAnims(page)).toEqual(['translateX(-24px)'])
     // the transition leaves nothing behind
     await expect.poll(() => runningAnims(page, '[data-motion="page"]', false).then(a => a.length)).toBe(0)
     await expect(page.locator('[data-motion="page"]')).not.toHaveAttribute('style', /transform/)
@@ -61,9 +84,11 @@ test.describe('page transitions', () => {
     test('an opacity fade only, never a slide', async ({ page }) => {
       await seed(page, unlockedSave())
       await page.goto('/#/')
+      await recordPageAnims(page)
       await page.locator('a.world-card').first().click()
-      const anims = await runningAnims(page, '[data-motion="page"]', false)
-      expect(moves(anims)).toBe(false)
+      await expect(page.locator('[data-motion="page"]')).toHaveAttribute('data-direction', '1')
+      // a fade ran (opacity only: its keyframes carry no transform)
+      await expect.poll(() => pageAnims(page)).toEqual([null])
     })
   })
 })
@@ -106,6 +131,20 @@ test.describe('room-solved celebration', () => {
     // the "next room" link works mid-celebration
     await page.getByTestId('next-room').click()
     await expect(page).toHaveURL(/#\/room\/sw-1-r2/)
+    await expect(page.getByTestId('rpg-coins')).toHaveText(String(coins0 + gain))
+  })
+
+  test('a key during the flight lands everything at once: no second flight', async ({ page }) => {
+    await page.goto(`/#/room/${ROOM}`)
+    const coins0 = Number(await page.getByTestId('rpg-coins').textContent())
+    await solveRoom(page)
+    const cele = page.getByTestId('solve-celebration')
+    const gain = Number(await cele.getAttribute('data-gain-coins'))
+    await expect(page.getByTestId('fly-ghost').first()).toBeAttached({ timeout: 1600 })
+    await page.keyboard.press('Shift')
+    await expect(cele).toHaveAttribute('data-phase', 'final')
+    // not a retrying assertion: a re-launched flight would be in the air for ~400ms right now
+    expect(await page.getByTestId('fly-ghost').count()).toBe(0)
     await expect(page.getByTestId('rpg-coins')).toHaveText(String(coins0 + gain))
   })
 

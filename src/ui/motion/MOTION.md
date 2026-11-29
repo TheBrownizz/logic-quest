@@ -1,5 +1,9 @@
 # The motion language (read this before animating anything)
 
+> **Main-chunk files (anything statically imported from `src/main.tsx`: App, MapScreen, StageScreen, Stars, run/*, Collection, rpg/HeaderBar, SaveMenu…) must not import `m`, `LazyMotion`, `domAnimation` (or anything else that pulls Motion's runtime) nor `PathDraw`, `SignalPulse`, `bumpProps`, `motionMath`, `MotionScope`. Use the Web-Animations primitives from `src/ui/motion` (the barrel `index.ts` exports only those). `tests/ui/motionChunks.test.ts` walks the static import graph and fails CI otherwise.**
+>
+> **Check your work in dev too (`npx vite`): React StrictMode mounts every component twice there. e2e runs the production build, where it doesn't. `tests/e2e/motion-dev.spec.ts` runs the celebration against the dev server; copy it for any primitive that keeps refs across effects.**
+
 Spec: `docs/superpowers/specs/2026-11-29-motion-design.md` §3 and §5 (binding). Plan: `docs/superpowers/plans/2026-11-29-motion.md`.
 Exemplars to copy: `src/ui/lab/SolveCelebration.tsx` (celebration) and `src/ui/lessons/widgets/GateToy.tsx` (explanatory pulse).
 
@@ -70,11 +74,21 @@ Measured with `npm run build` (main chunk `index-*.js`, baseline 173.40 kB gzip,
   whole VisualElement (and the animation engine it imports) into the main chunk. Any `m.*` in a main-chunk file costs about the same.
 - So: **Motion's runtime lives in `MotionScope`** (LazyMotion `strict` + `domAnimation`), which `lazyWithMotion()` loads together with
   every lazily loaded screen in `App.tsx` (lessons, rooms, exam, boss, tower, profile, RPG dialogs). Its features arrive by dynamic import.
-- **Main-chunk files must not import `m`** (`MapScreen`, `StageScreen`, `Stars`, `run/*`, `rpg/HeaderBar` incl. `Toasts`, `SaveMenu`, `App`).
+- **Main-chunk files must not import `m`** (enforced by `tests/ui/motionChunks.test.ts`) (`MapScreen`, `StageScreen`, `Stars`, `run/*`, `rpg/HeaderBar` incl. `Toasts`, `SaveMenu`, `App`).
   Use the "any" primitives there. If you think you need `m` in one, measure first; it is ~8–10 kB.
 - An `m.*` element outside a MotionScope renders statically (no animation, no error). A new lazy screen must be created with `lazyWithMotion`.
 - `domAnimation` has no `layout` and no drag. Don't use `layout`/`layoutId` (they'd silently do nothing).
 - Never import `motion` (the full component) — `strict` throws. Import `m` and helpers from `motion/react`.
+
+## Caveats
+- **Fixed overlays during a page transition.** For its 320ms, `.page` has a transform, which makes it the containing block for any
+  `position: fixed` element inside the screen (`.overlay`, a dialog). An overlay opened in that window is positioned relative to the page
+  and moves with it. Render modals outside `<main>` (as the RPG dialogs and SaveMenu are) or open them after the transition.
+- **StrictMode (dev).** Effects run mount → cleanup → mount. Never set a ref "for good" in a cleanup (`unmounted = true`); use an
+  `alive` ref set true in the effect body and false in its cleanup (FlyTo). Timers and holds must be released in cleanups and re-created.
+- **Holds.** Hold/land only targets with an amount > 0, and always schedule a safety release just after your timeline's end
+  (SolveCelebration: `tl.end + 300ms`); a held header that never releases is the worst failure here.
+- **Level-ups.** The level-up dialog opens at once, so a gain that raises the level does not hold the header's XP (`RoomGain.levelUp`).
 
 ## Don'ts
 - Don't animate on every render; animate on a state change (mount, a key, a counter).
@@ -111,4 +125,7 @@ Rapid input: click N times with no waits, assert the logic state at once and the
 Waiting: always web-first (`toHaveText`, `toHaveAttribute`, `expect.poll`), never `waitForTimeout` (frame-strip screenshots excepted).
 Visible numbers count (header coins hold during a celebration): assert with `toHaveText` (retries), or read the aria-label for the instant truth.
 Unit tests: keep timing math pure and test it; SSR-render (`renderToStaticMarkup`) shows the static/initial state only.
+Dev/StrictMode: the e2e projects run the production build, so double-effect bugs are invisible there; `motion-dev.spec.ts` starts
+`npx vite` itself (port `E2E_PORT + 2`) and runs the celebration under StrictMode. Add your primitive's lifecycle there if it holds state.
+Main-chunk guard: `tests/ui/motionChunks.test.ts` (vitest) fails if a main-chunk file reaches Motion's runtime or an m-based primitive.
 Frames for review: `SHOTS=1 npx playwright test motion.spec.ts -g frames` writes 4-frame strips to `.superpowers/sdd/2026-11-29-motion/`.
