@@ -13,3 +13,52 @@
     --rpg-dsp-glow: #1fb98a;
   }
 }
+
+/* background: the REC lamp pulses slowly, 1 s on, 1.4 s dim */
+.rpg-animate .rpg-dsp-rec { animation: rpg-dsp-rec 2.4s ease-in-out infinite; }
+@keyframes rpg-dsp-rec { 0%, 55%, 100% { opacity: 1; } 70%, 90% { opacity: .25; } }
+
+/* spectrogram: the display scrolls left, one repeat of the chirp per cycle (the picture is periodic, so it loops) */
+.rpg-animate .rpg-dsp-scroll { animation: rpg-dsp-scroll 8s linear infinite; }
+@keyframes rpg-dsp-scroll { to { transform: translateX(-78px); } }
+
+/* acoustic panel: sound arrives, is drawn into the foam and fades; nothing is reflected */
+.rpg-animate .rpg-dsp-absorb { animation: rpg-dsp-absorb 3.3s ease-in infinite; }
+@keyframes rpg-dsp-absorb { 0% { transform: translateX(0); opacity: .9; } 100% { transform: translateX(30px); opacity: 0; } }
+
+/* mixer: the faders ride along their slots (the slots run along gy: 2 left and 1 down on screen per 1/8 unit... scaled) */
+.rpg-animate .rpg-dsp-fader { animation: rpg-dsp-ride 6s ease-in-out infinite; }
+@keyframes rpg-dsp-ride { 0%, 100% { transform: translate(0, 0); } 35% { transform: translate(-5.6px, 2.8px); } 70% { transform: translate(3.2px, -1.6px); } }
+
+/* monitor speaker: the woofer cone pumps at 2 Hz (120 bpm) */
+.rpg-animate .rpg-dsp-cone { animation: rpg-dsp-pump .5s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 50%; }
+@keyframes rpg-dsp-pump { 0%, 100% { transform: scale(1); } 40% { transform: scale(1.1); } }
+
+/* microphone: sound arrives from the right and fades at the pop filter */
+.rpg-animate .rpg-dsp-voice { animation: rpg-dsp-voice 2.8s ease-out infinite; }
+@keyframes rpg-dsp-voice { 0% { transform: translateX(0); opacity: .9; } 100% { transform: translateX(-24px); opacity: 0; } }
+
+/* synth: the oscillator's sine scrolls across the scope (one period = 6.4 units) */
+.rpg-animate .rpg-dsp-sine { animation: rpg-dsp-sine 2.4s linear infinite; }
+@keyframes rpg-dsp-sine { to { transform: translateX(-6.4px); } }
+
+/* the owl: idle nods to the beat; react tilts its head and hops; celebrate hops, flaps and throws notes */
+.rpg-dsp-owl-notes { opacity: 0; }
+.is-celebrate .rpg-dsp-owl-notes { opacity: 1; }
+.rpg-dsp-owl-head, .rpg-dsp-owl-hop, .rpg-dsp-owl-wing-l, .rpg-dsp-owl-wing-r { transform-box: fill-box; }
+.rpg-animate .is-idle .rpg-dsp-owl-head { animation: rpg-dsp-nod 1s ease-in-out infinite; transform-origin: 50% 95%; }
+@keyframes rpg-dsp-nod { 0%, 100% { transform: rotate(-2.5deg) translateY(0); } 50% { transform: rotate(2.5deg) translateY(1px); } }
+.rpg-animate .rpg-dsp-owl-waves path { animation: rpg-dsp-wave 1s ease-in-out infinite; }
+.rpg-animate .rpg-dsp-owl-waves path:nth-child(n+3) { animation-delay: -.5s; }
+@keyframes rpg-dsp-wave { 0%, 100% { opacity: .15; } 50% { opacity: 1; } }
+.rpg-animate .is-react .rpg-dsp-owl-head { animation: rpg-dsp-tilt 1.2s ease-in-out; transform-origin: 50% 90%; }
+@keyframes rpg-dsp-tilt { 0%, 100% { transform: rotate(0deg); } 30% { transform: rotate(-15deg); } 65% { transform: rotate(10deg); } }
+.rpg-animate .is-react .rpg-dsp-owl-hop { animation: rpg-dsp-hop .6s ease-out 2; }
+@keyframes rpg-dsp-hop { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-7px); } }
+.rpg-animate .is-celebrate .rpg-dsp-owl-hop { animation: rpg-dsp-hop .7s ease-out infinite; }
+.rpg-animate .is-celebrate .rpg-dsp-owl-wing-l { animation: rpg-dsp-flap-l .35s ease-in-out infinite alternate; transform-origin: 100% 20%; }
+.rpg-animate .is-celebrate .rpg-dsp-owl-wing-r { animation: rpg-dsp-flap-r .35s ease-in-out infinite alternate; transform-origin: 0% 20%; }
+@keyframes rpg-dsp-flap-l { to { transform: rotate(38deg); } }
+@keyframes rpg-dsp-flap-r { to { transform: rotate(-38deg); } }
+.rpg-animate .is-celebrate .rpg-dsp-owl-notes text { animation: rpg-dsp-wave .8s ease-in-out infinite; }
+.rpg-animate .is-celebrate .rpg-dsp-owl-notes text:nth-child(2n) { animation-delay: -.4s; }
