@@ -18,7 +18,8 @@ const ALLOWED_NAMES = new Set(['none', 'currentColor', 'transparent', 'inherit']
 const namedColours = (src: string) => [...src.matchAll(NAMED)].map(m => m[1]).filter(n => !ALLOWED_NAMES.has(n))
 /** The class CSS without its palette blocks (`:root { … }`): no colour value may appear outside them. */
 const outsidePalette = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/:root\s*\{[^}]*\}/g, '')
-const CSS_NAMED = /:\s*[^;{}]*\b(?:white|black|red|green|blue|yellow|orange|purple|pink|gray|grey|gold|silver|brown|cyan|magenta)\b/
+// a colour name as a value: not part of a longer name (`--rpg-x-red`, `rpg-gold-shine`, `.gold-leaf`, `#blue`; review M-1)
+const CSS_NAMED = new RegExp(`:[^;{}]*(?<![-\\w.#])(?:${'white|black|red|green|blue|yellow|orange|purple|pink|gray|grey|gold|silver|brown|cyan|magenta'})(?![-\\w])`, 'i')
 
 beforeAll(async () => { await Promise.all(CLASS_IDS.map(loadClassArt)) })
 
@@ -76,6 +77,14 @@ describe('ClassArt contract', () => {
     expect(outsidePalette(':root { --x: #fff; }\n.a { fill: #000; }')).toMatch(HARDCODED)
     expect(outsidePalette('@media (x) { :root { --x: #fff; } }')).not.toMatch(HARDCODED)
     expect('.a { stroke: white; }').toMatch(CSS_NAMED)
+    expect('fill:RED').toMatch(CSS_NAMED)
+    expect('fill: red !important').toMatch(CSS_NAMED)
+    expect('stroke: var(--x, black)').toMatch(CSS_NAMED)
+    // the false positives of the old `\b` check (review M-1)
+    expect('.a { fill: var(--rpg-photonics-s-red); }').not.toMatch(CSS_NAMED)
+    expect('.a { animation: rpg-gold-shine 2s; }').not.toMatch(CSS_NAMED)
+    expect('.a:hover .gold-leaf { opacity: 1; }').not.toMatch(CSS_NAMED)
+    expect('.a { fill: url(#blue); }').not.toMatch(CSS_NAMED)
   })
   it('isoLyingCylinder: a closed body that contains its end cap', () => {
     const c = isoLyingCylinder('gx', 0, 0, 1, 0.4, 2)

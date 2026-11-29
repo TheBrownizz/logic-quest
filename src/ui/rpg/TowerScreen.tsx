@@ -21,7 +21,7 @@ export function TowerScreen() {
   useEffect(() => { if (celebrate !== seen.current) { seen.current = celebrate; play('celebrate', 3000) } }, [celebrate])
   useEffect(() => () => clearTimeout(timer.current), [])
   const cls = state.cls
-  const shown = Object.keys(visibleItems(cls.id, save.rpg.equipped)).length
+  const shown = Object.keys(visibleItems(cls.id, save.rpg)).length
   const total = itemsForClass(cls.id).length
   return (
     <section className="rpg-tower-screen">
@@ -37,7 +37,7 @@ export function TowerScreen() {
         </div>
       </div>
       <div className="rpg-tower-stage">
-        <TowerView classId={cls.id} equipped={save.rpg.equipped} animate={animate} mood={mood} showEmpty
+        <TowerView classId={cls.id} rpg={save.rpg} animate={animate} mood={mood} showEmpty
           onSlot={slot => setShop({ slot })} onCompanion={() => play('react', 1300)}
           label={`${cls.tower}: ${shown} מתוך ${total} פריטים`} />
       </div>

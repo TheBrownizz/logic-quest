@@ -3,6 +3,7 @@ import { findItem, itemsForClass } from '../../rpg/catalog'
 import type { ItemDef, SlotId } from '../../rpg/types'
 import { useDialog } from '../account/useDialog'
 import { Coin } from './HeaderBar'
+import { shownEquipped } from '../../rpg/shown'
 import { useRpg } from './RpgContext'
 import { ItemPreview, SLOT_LABEL } from './TowerView'
 
@@ -25,10 +26,12 @@ export function ShopDrawer({ slot, onSlot, onClose }: { slot: SlotId | null; onS
     setFocusItem(null)
   }, [save, focusItem, panel])
   const done = (id: string, text: string) => { setMsg(text); setFocusItem(id) }
+  // what the slots show (owned, usable by the class), never the raw register (review I-1)
+  const shown = shownEquipped(save.rpg, state.cls.id)
   const items = itemsForClass(state.cls.id).filter(i => slot === null || i.slot === slot)
   const row = (i: ItemDef) => {
     const owned = state.owned.has(i.id)
-    const equipped = save.rpg.equipped[i.slot] === i.id
+    const equipped = shown[i.slot] === i.id
     const check = canBuy(i.id)
     return (
       <li key={i.id} tabIndex={-1} className={`rpg-shop-item${owned ? ' owned' : ''}${equipped ? ' equipped' : ''}`} data-item={i.id}>
@@ -60,7 +63,7 @@ export function ShopDrawer({ slot, onSlot, onClose }: { slot: SlotId | null; onS
       </li>
     )
   }
-  const filterName = slot ? (findItem(save.rpg.equipped[slot] ?? '')?.name ?? SLOT_LABEL[slot]) : null
+  const filterName = slot ? (findItem(shown[slot] ?? '')?.name ?? SLOT_LABEL[slot]) : null
   return (
     <div className="overlay rpg-drawer-overlay" onClick={onClose}>
       <aside className="rpg-drawer" ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="shop-title" data-testid="shop" onClick={e => e.stopPropagation()}>

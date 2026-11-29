@@ -4,7 +4,8 @@ import { RoomFrame, SHARED_ART } from '../../rpg/art/shared'
 import { CLASSES, findItem } from '../../rpg/catalog'
 import { visibleItems } from './visible'
 import { useClassArt } from '../../rpg/classes'
-import { SLOT_IDS, type ClassId, type CompanionMood, type Equipped, type SlotId } from '../../rpg/types'
+import type { EquipSource } from '../../rpg/shown'
+import { SLOT_IDS, type ClassId, type CompanionMood, type SlotId } from '../../rpg/types'
 
 export { visibleItems }
 
@@ -35,7 +36,8 @@ function EmptyMarker({ p }: { p: Placement }) {
 
 export interface TowerViewProps {
   classId: ClassId
-  equipped: Equipped
+  /** The stored events and register; what shows is filtered by visibleItems (owned, usable by the class). */
+  rpg: EquipSource
   /** false: everything still (reduced motion, thumbnails). */
   animate: boolean
   mood?: CompanionMood
@@ -51,11 +53,11 @@ export interface TowerViewProps {
 const activate = (fn: () => void) => (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn() } }
 
 /** The isometric tower room of a class: the shell, the class's background, the equipped items and the companion (spec 5.5). */
-export function TowerView({ classId, equipped, animate, mood = 'idle', onSlot, onCompanion, showEmpty, label, className }: TowerViewProps) {
+export function TowerView({ classId, rpg, animate, mood = 'idle', onSlot, onCompanion, showEmpty, label, className }: TowerViewProps) {
   const art = useClassArt(classId)
   const palette = CLASSES[classId].palette
   if (!art) return <svg className={`rpg-art rpg-tower-loading${className ? ` ${className}` : ''}`} viewBox={ROOM_VIEWBOX} role="img" aria-label={label ?? CLASSES[classId].tower} aria-busy="true" />
-  const shown = visibleItems(classId, equipped)
+  const shown = visibleItems(classId, rpg)
   type Layer = { key: string; depth: number; node: ReactNode }
   const layers: Layer[] = []
   /** Keyboard and screen-reader targets, in logical slot order (review M-5); the pictures stay in painter's order. */

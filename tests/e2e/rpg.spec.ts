@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { emptySave, type SaveData } from '../../src/game/progress'
 import { itemsForClass } from '../../src/rpg/catalog'
 import { emptyRpg } from '../../src/rpg/data'
-import { SLOT_IDS } from '../../src/rpg/types'
+import { CLASS_IDS, SLOT_IDS, type ClassId } from '../../src/rpg/types'
 import { switchingWorld } from '../../src/content/switching/world'
 import { readSave, seed, withLessonsDone } from './helpers'
 
@@ -196,23 +196,29 @@ test('a new player sees no welcome; skipping the picker is remembered on this de
   await expect(page.getByTestId('tower-card')).toContainText('ספרייה עתיקה')
 })
 
-for (const width of [1280, 400]) {
-  test(`the theorist tower at ${width}px, empty and fully equipped: no overflow, the shop works (Review Focus 4)`, async ({ page }) => {
+// 1280px for the theorist; 400px for every class (review M-3)
+const SHOP_CASES: [number, ClassId][] = [[1280, 'theorist'], ...CLASS_IDS.map(c => [400, c] as [number, ClassId])]
+for (const [width, cls] of SHOP_CASES) {
+  test(`the ${cls} tower at ${width}px, empty: no overflow, every shop preview drawn, the shop works (Review Focus 4)`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 400 ? 860 : 900 })
-    await seed(page, { ...nearLevel8(), rpg: { ...nearLevel8().rpg, classId: 'theorist', classAt: 1 } })
+    await seed(page, { ...nearLevel8(), rpg: { ...nearLevel8().rpg, classId: cls, classAt: 1 } })
     await page.goto('/#/tower')
     await expect(page.locator('svg.rpg-tower')).toBeVisible()
     expect(await noOverflow(page)).toBe(true)
-    await shot(page, `tower-empty-${width}`)
+    if (cls === 'theorist') await shot(page, `tower-empty-${width}`)
     await page.getByTestId('open-shop').click()
     const shop = page.getByTestId('shop')
     await page.waitForTimeout(400) // the drawer's slide-in
     const box = (await shop.boundingBox())!
     expect(box.x).toBeGreaterThanOrEqual(0)
     expect(box.x + box.width).toBeLessThanOrEqual(width + 1)
+    const previews = shop.locator('svg.rpg-preview')
+    await expect(previews).toHaveCount(itemsForClass(cls).length)
+    await expect.poll(() => previews.evaluateAll(svgs => svgs.filter(v => v.childElementCount === 0).length)).toBe(0)
     await shop.getByRole('button', { name: /קנייה: שולחן עבודה/ }).click()
     await expect(shop.getByRole('button', { name: /הורדה: שולחן עבודה/ })).toBeVisible()
     expect(await noOverflow(page)).toBe(true)
+    if (cls !== 'theorist') return
     if (width === 400) await shot(page, 'shop-400', { x: 0, y: 0, width: 400, height: 860 })
     else await shot(page, 'shop', { x: 0, y: 0, width: 1280, height: 900 })
   })

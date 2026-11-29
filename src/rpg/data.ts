@@ -1,6 +1,5 @@
-import { DEFAULT_CLASS, findItem, usableBy } from './catalog'
+import { findItem } from './catalog'
 import { MAX_EARNED_FLOOR, MAX_XP_FLOOR } from './derive'
-import { ownership } from './ownership'
 import { CLASS_IDS, SLOT_IDS, type ClassId, type Equipped, type PurchaseEvent, type RpgData, type RpgEvent, type SlotId } from './types'
 
 /** Normalisation of SaveData.rpg (spec 5.3): every stored value is checked, and the result is canonical. */
@@ -33,17 +32,19 @@ function events(v: unknown, withPrice: boolean): PurchaseEvent[] {
 }
 
 /**
- * Each slot keeps only a catalog item of that slot that `owned` holds and the class can use (its own signature
- * items, or shared ones; `classId` undefined means the default class); anything else becomes null (review I-1).
+ * The stored shape of `equipped`, and nothing more: per known slot a string or null. A catalog id in the wrong
+ * slot is dropped (that never becomes valid). Ownership and class are not checked here: they depend on state a
+ * later merge may change, so they are applied when the register is read (shownEquipped, review I-1).
  */
-export function cleanEquipped(v: unknown, owned: Set<string>, classId: ClassId | undefined): Equipped {
+export function shapeEquipped(v: unknown): Equipped {
   const out = emptyEquipped()
   if (!isObj(v)) return out
-  const cls = classId ?? DEFAULT_CLASS
   for (const slot of SLOT_IDS) {
     const id = v[slot]
-    const item = typeof id === 'string' ? findItem(id) : undefined
-    if (item && item.slot === slot && owned.has(item.id) && usableBy(item, cls)) out[slot as SlotId] = item.id
+    if (typeof id !== 'string' || id === '') continue
+    const item = findItem(id)
+    if (item && item.slot !== slot) continue
+    out[slot as SlotId] = id
   }
   return out
 }
@@ -66,10 +67,9 @@ const canonOrder = (r: RpgData): RpgData => Object.fromEntries(ORDER.filter(k =>
 export function normalizeRpg(v: unknown): RpgData {
   if (!isObj(v)) return emptyRpg()
   const purchases = events(v.purchases, true), sales: RpgEvent[] = events(v.sales, false)
-  const owned = ownership({ purchases, sales }).owned
   const r: RpgData = {
     purchases, sales,
-    equipped: cleanEquipped(v.equipped, owned, isClass(v.classId) ? v.classId : undefined),
+    equipped: shapeEquipped(v.equipped),
     xpFloor: floor(v.xpFloor, MAX_XP_FLOOR),
     earnedFloor: floor(v.earnedFloor, MAX_EARNED_FLOOR),
   }

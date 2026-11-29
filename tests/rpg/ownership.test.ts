@@ -6,6 +6,7 @@ import { findItem, refundOf } from '../../src/rpg/catalog'
 import { shownEarned } from '../../src/rpg/derive'
 import { balance, ownership } from '../../src/rpg/ownership'
 import { emptyRpg } from '../../src/rpg/data'
+import { shownEquipped } from '../../src/rpg/shown'
 import type { RpgData } from '../../src/rpg/types'
 import { played } from './fixtures'
 
@@ -188,10 +189,10 @@ describe('two devices (Review Focus 1)', () => {
     expect(canBuy(m, 'shared.rug')).toEqual({ ok: false, reason: 'owned' })
     expect(canBuy(m, 'theorist.globe')).toEqual({ ok: false, reason: 'negative' })
   })
-  it('an equipped item id that is missing from the catalog is dropped, not charged, and does not crash', () => {
+  it('an equipped item id that is missing from the catalog is never shown, not charged, and does not crash', () => {
     const s = parseSave({ ...base, rpg: { ...base.rpg, purchases: [ev('removed.item', 5)], equipped: { ...base.rpg.equipped, desk: 'removed.item', sig1: 'removed.item' } } })!
-    expect(s.rpg.equipped.desk).toBeNull()
-    expect(s.rpg.equipped.sig1).toBeNull()
+    expect(shownEquipped(s.rpg, currentClass(s)).desk).toBeNull()
+    expect(shownEquipped(s.rpg, currentClass(s)).sig1).toBeNull()
     expect(balance(s)).toBe(shownEarned(s))
     expect(() => mergeSaves(s, base)).not.toThrow()
   })
@@ -205,5 +206,18 @@ describe('auto-equip on buy after review I-1', () => {
     s = buyItem(s, DESK, 3)
     expect(s.rpg.equipped.desk).toBe(DESK)
     expect(parseSave(s)!.rpg.equipped.sig3).toBe('rf.dish') // survives normalisation
+  })
+  it('a stored item that does not show (sold elsewhere, another class) does not block auto-equip (review I-1)', () => {
+    // the raw register holds a desk the events no longer own, and a theorist item while the class is rf
+    const s = rich({ classId: 'rf', classAt: 1, purchases: [ev(DESK, 2), ev(GLOBE, 2), ev('theorist.books', 2)], sales: [ev(DESK, 3)], equipped: { ...emptyRpg().equipped, desk: DESK, sig3: 'theorist.books', sig4: GLOBE }, equippedAt: 4 })
+    expect(shownEquipped(s.rpg, 'rf').desk).toBeNull()
+    const b = buyItem(buyItem(s, 'rf.dish', 10), DESK, 11)
+    expect(shownEquipped(b.rpg, 'rf').sig3).toBe('rf.dish')
+    expect(shownEquipped(b.rpg, 'rf').desk).toBe(DESK)
+    // and an action writes what is shown, so the hidden ones are gone from the register
+    expect(b.rpg.equipped.sig4).toBeNull()
+    // equip/unequip decide on what is shown too
+    expect(unequipSlot(s, 'desk', 12)).toBe(s)
+    expect(equipItem(b, DESK, 13)).toBe(b)
   })
 })

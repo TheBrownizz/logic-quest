@@ -1,15 +1,12 @@
-import { findItem, usableBy } from '../../rpg/catalog'
-import { SLOT_IDS, type ClassId, type Equipped, type SlotId } from '../../rpg/types'
+import { shownEquipped, type EquipSource } from '../../rpg/shown'
+import { SLOT_IDS, type ClassId, type SlotId } from '../../rpg/types'
 
-/** The item id shown in each slot: equipped, in the catalog, and usable by `classId` (another class's items stay off). */
-export function visibleItems(classId: ClassId, equipped: Equipped): Partial<Record<SlotId, string>> {
+/** The item id shown in each slot (rpg/shown.ts): a catalog item of that slot, owned, and usable by `classId`. */
+export function visibleItems(classId: ClassId, rpg: EquipSource): Partial<Record<SlotId, string>> {
+  const eq = shownEquipped(rpg, classId)
   const out: Partial<Record<SlotId, string>> = {}
-  for (const slot of SLOT_IDS) {
-    const id = equipped[slot]
-    const item = id ? findItem(id) : undefined
-    if (item && item.slot === slot && usableBy(item, classId)) out[slot] = item.id
-  }
+  for (const slot of SLOT_IDS) { const id = eq[slot]; if (id !== null) out[slot] = id }
   return out
 }
 
-export const visibleCount = (classId: ClassId, equipped: Equipped): number => Object.keys(visibleItems(classId, equipped)).length
+export const visibleCount = (classId: ClassId, rpg: EquipSource): number => Object.keys(visibleItems(classId, rpg)).length

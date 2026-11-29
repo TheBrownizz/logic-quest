@@ -5,6 +5,7 @@ import type { ClassId, ItemDef } from '../../rpg/types'
 import { useReducedMotion } from '../lessons/useReducedMotion'
 import { hrefs } from '../router'
 import { Coin } from './HeaderBar'
+import { shownEquipped } from '../../rpg/shown'
 import { useRpg } from './RpgContext'
 import { CompanionArt } from './RpgOverlays'
 import { confirmSale } from './ShopDrawer'
@@ -23,10 +24,11 @@ export function ProfileScreen() {
   const owned = [...s.owned].map(findItem).filter((i): i is ItemDef => i !== undefined)
   const usable = owned.filter(i => usableBy(i, cls.id))
   const others = owned.filter(i => !usableBy(i, cls.id))
+  const shown = shownEquipped(save.rpg, cls.id)
   const pct = Math.round(((s.xp - s.levelStart) / Math.max(1, s.nextLevel - s.levelStart)) * 100)
   const maxSource = Math.max(1, ...XP_SOURCES.map(([k]) => s.xpBreakdown[k]))
   const item = (i: ItemDef, canEquip: boolean) => {
-    const on = save.rpg.equipped[i.slot] === i.id
+    const on = shown[i.slot] === i.id
     return (
       <li key={i.id} className="rpg-inv-item" data-item={i.id}>
         <span className="rpg-inv-name">{i.name}{i.classId !== 'shared' && i.classId !== cls.id && <span className="muted"> · {CLASSES[i.classId as ClassId].name}</span>}</span>

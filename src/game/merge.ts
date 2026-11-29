@@ -1,8 +1,7 @@
 import { gateCount, type Chip } from '../logic/circuit'
 import { emptySave, parseSave, upsertAttempts, type LessonProgress, type RoomResult, type SaveData } from './progress'
-import { canonRpg, cleanEquipped, unionEvents } from '../rpg/data'
+import { canonRpg, unionEvents } from '../rpg/data'
 import { raiseFloors } from '../rpg/derive'
-import { ownership } from '../rpg/ownership'
 import { SLOT_IDS, type Equipped, type RpgData } from '../rpg/types'
 
 /** What a rule may need besides its own field: which side is newer (by savedAt), and whether they tie. */
@@ -56,7 +55,7 @@ export const RPG_MERGE_RULES: { [K in keyof RpgData]-?: (local: RpgData, remote:
   /** union by (itemId, at); ownership replays them in time order (rpg/ownership.ts) */
   purchases: (l, r) => unionEvents(l.purchases, r.purchases),
   sales: (l, r) => unionEvents(l.sales, r.sales),
-  /** the later equippedAt wins (a tie: per slot, the larger id); an item the merged events don't own becomes null */
+  /** the later equippedAt wins (a tie: per slot, the larger id); raw: ownership and class apply when read (shownEquipped) */
   equipped: (l, r) => mergeEquipped(l, r),
   equippedAt: (l, r) => maxOpt(l.equippedAt, r.equippedAt),
   /** high-water marks: max */
@@ -73,17 +72,16 @@ function classWinner(l: RpgData, r: RpgData): Pick<RpgData, 'classId' | 'classAt
   return { classId: w.classId, classAt: w.classId === undefined ? undefined : w.classAt }
 }
 
+/**
+ * A pure last-writer-wins register (review I-1): the later equippedAt wins; at the same moment each slot takes
+ * the larger id, null lowest. No state (ownership, class) is consulted, so the merge is associative; what is
+ * shown is filtered when read (rpg/shown.ts).
+ */
 function mergeEquipped(l: RpgData, r: RpgData): Equipped {
-  const owned = ownership({ purchases: unionEvents(l.purchases, r.purchases), sales: unionEvents(l.sales, r.sales) }).owned
-  // Unowned items are dropped from both sides first, so merging the result again changes nothing.
-  // ... and so is any signature item of a class other than the merged one (a switch on one device, an equip on
-  // another; review I-1)
-  const cls = classWinner(l, r).classId
-  const a = cleanEquipped(l.equipped, owned, cls), b = cleanEquipped(r.equipped, owned, cls)
   const tl = l.equippedAt ?? -1, tr = r.equippedAt ?? -1
-  if (tl !== tr) return tl > tr ? a : b
-  const out = { ...a }
-  for (const s of SLOT_IDS) { const x = a[s], y = b[s]; out[s] = x === null ? y : y === null ? x : x >= y ? x : y }
+  if (tl !== tr) return { ...(tl > tr ? l.equipped : r.equipped) }
+  const out = { ...l.equipped }
+  for (const s of SLOT_IDS) { const x = l.equipped[s], y = r.equipped[s]; out[s] = x === null ? y : y === null ? x : x >= y ? x : y }
   return out
 }
 

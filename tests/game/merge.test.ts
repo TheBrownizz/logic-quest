@@ -3,6 +3,8 @@ import { mergeSaves, MERGE_RULES, RPG_MERGE_RULES } from '../../src/game/merge'
 import { emptyRpg } from '../../src/rpg/data'
 import { SIG_SLOTS, type RpgData } from '../../src/rpg/types'
 import { findItem } from '../../src/rpg/catalog'
+import { visibleItems } from '../../src/ui/rpg/visible'
+import { ownership } from '../../src/rpg/ownership'
 import { applyUpdate, emptySave, LocalProgressStore, MAX_EXAM_ATTEMPTS, parseSave, SAVE_KEY, type ExamAttempt, type SaveData } from '../../src/game/progress'
 import type { Chip, Circuit, GateKind } from '../../src/logic/circuit'
 
@@ -100,15 +102,22 @@ describe('every SaveData.rpg field has an executable rule (typed per-field fixtu
     const b = mk({ rpg: { ...emptyRpg(), purchases: owns2, equipped: { ...emptyRpg().equipped, sig4: 'theorist.globe' }, equippedAt: 40 } })
     for (const m of [mergeSaves(a, b), mergeSaves(b, a)]) {
       expect(m.rpg.classId).toBe('rf')
-      expect(m.rpg.equipped.sig4).toBeNull()
+      expect(visibleItems('rf', m.rpg).sig4).toBeUndefined() // the raw register may hold it; it never shows
     }
-    // normalisation does the same for a stored save
-    expect(parseSave({ ...emptySave(), rpg: { ...emptyRpg(), purchases: owns2, classId: 'rf', equipped: { ...emptyRpg().equipped, sig4: 'theorist.globe' } } })!.rpg.equipped.sig4).toBeNull()
+    // a stored save reads the same way
+    expect(visibleItems('rf', parseSave({ ...emptySave(), rpg: { ...emptyRpg(), purchases: owns2, classId: 'rf', equipped: { ...emptyRpg().equipped, sig4: 'theorist.globe' } } })!.rpg).sig4).toBeUndefined()
   })
   it('rpg: an equipped item the merged events no longer own becomes null', () => {
     const l = mk({ rpg: { ...emptyRpg(), purchases: owns('shared.desk'), equipped: { ...emptyRpg().equipped, desk: 'shared.desk' }, equippedAt: 9 } })
     const r = mk({ rpg: { ...emptyRpg(), purchases: owns('shared.desk'), sales: [{ itemId: 'shared.desk', at: 5 }], equippedAt: 2 } })
-    expect(mergeSaves(l, r).rpg.equipped.desk).toBeNull()
+    for (const m of [mergeSaves(l, r), mergeSaves(r, l)]) expect(visibleItems('theorist', m.rpg).desk).toBeUndefined() // spec 5.3
+  })
+  it('rpg: a sold item no longer shows, on the same device (spec 5.3)', () => {
+    const DESK = 'shared.desk'
+    let s = mk({ rpg: { ...emptyRpg(), purchases: owns(DESK), equipped: { ...emptyRpg().equipped, desk: DESK }, equippedAt: 2 } })
+    expect(visibleItems('theorist', s.rpg).desk).toBe(DESK)
+    s = { ...s, rpg: { ...s.rpg, sales: [{ itemId: DESK, at: 9 }] } }
+    expect(visibleItems('theorist', parseSave(s)!.rpg).desk).toBeUndefined()
   })
   it('a reset (higher resetGen) wipes rpg too', () => {
     const old = mk({ resetGen: 0, rpg: { ...emptyRpg(), purchases: owns('shared.desk'), classId: 'rf', classAt: 1, seenLevel: 4 } })
@@ -295,14 +304,16 @@ function assertNoLoss(m: SaveData, x: SaveData) {
 describe('mergeSaves properties (seeded)', () => {
   const r = rng(20261128)
   const cases = Array.from({ length: 300 }, () => [randSave(r), randSave(r)] as const)
-  it('never leaves another class\'s signature item equipped (review I-1)', () => {
+  it('never shows another class\'s signature item, or one not owned (review I-1)', () => {
     for (const [a, b] of cases) {
       for (const m of [mergeSaves(a, b), mergeSaves(b, a)]) {
         const cls = m.rpg.classId ?? 'theorist'
+        const shown = visibleItems(cls, m.rpg)
         for (const slot of SIG_SLOTS) {
-          const id = m.rpg.equipped[slot]
-          if (id !== null) expect(findItem(id)!.classId).toBe(cls)
+          const id = shown[slot]
+          if (id !== undefined) expect(findItem(id)!.classId).toBe(cls)
         }
+        for (const id of Object.values(shown)) expect(ownership(m.rpg).owned.has(id!)).toBe(true)
       }
     }
   })
@@ -440,5 +451,57 @@ describe('resetGen (reset reaches every device)', () => {
     expect(parseSave({ version: 1 })!.resetGen).toBe(0)
     expect(parseSave({ version: 1, resetGen: -3 })!.resetGen).toBe(0)
     expect(parseSave({ version: 1, resetGen: 4 })!.resetGen).toBe(4)
+  })
+})
+
+describe('mergeSaves(...).rpg is associative (review I-1, seeded)', () => {
+  const rpgSave = (rpg: Partial<RpgData>): SaveData => parseSave(mk({ rpg: { ...emptyRpg(), ...rpg } }))!
+  const assoc = (a: SaveData, b: SaveData, c: SaveData) => [mergeSaves(mergeSaves(a, b), c).rpg, mergeSaves(a, mergeSaves(b, c)).rpg] as const
+  const CHALK = 'theorist.chalkboard'
+  const owned1 = [{ itemId: CHALK, at: 1 }]
+  const eqChalk = { ...emptyRpg().equipped, sig1: CHALK }
+
+  it('a class switch away and back on two other devices: (ab)c == a(bc), and the chalkboard shows', () => {
+    const a = rpgSave({ classId: 'theorist', classAt: 1, purchases: owned1, equipped: eqChalk, equippedAt: 10 })
+    const b = rpgSave({ classId: 'vlsi', classAt: 2, purchases: owned1 })
+    const c = rpgSave({ classId: 'theorist', classAt: 3, purchases: owned1 })
+    const [x, y] = assoc(a, b, c)
+    expect(x).toEqual(y)
+    expect(x.classId).toBe('theorist')
+    expect(visibleItems('theorist', x).sig1).toBe(CHALK)
+  })
+  it('a sale on one device and a buy-back on another: (ab)c == a(bc), and the chalkboard shows', () => {
+    const a = rpgSave({ classId: 'theorist', classAt: 0, purchases: owned1, equipped: eqChalk, equippedAt: 10 })
+    const b = rpgSave({ classId: 'theorist', classAt: 0, purchases: owned1, sales: [{ itemId: CHALK, at: 2 }] })
+    const c = rpgSave({ classId: 'theorist', classAt: 0, purchases: [...owned1, { itemId: CHALK, at: 3 }], sales: [{ itemId: CHALK, at: 2 }] })
+    const [x, y] = assoc(a, b, c)
+    expect(x).toEqual(y)
+    expect(visibleItems('theorist', x).sig1).toBe(CHALK)
+  })
+
+  it('holds for 3000 random triples', () => {
+    const r = rng(20261129)
+    const items = [CHALK, 'theorist.globe', 'vlsi.layout-screen', 'rf.dish', 'shared.desk', 'shared.rug', 'gone.item']
+    const classes = ['theorist', 'vlsi', 'rf'] as const
+    const slots = ['sig1', 'sig4', 'sig3', 'desk', 'rug'] as const
+    const n = (k: number) => Math.floor(r() * k)
+    const evs = () => Array.from({ length: n(4) }, () => ({ itemId: items[n(items.length)], at: n(6) }))
+    const side = (): SaveData => {
+      const rpg: Partial<RpgData> = { purchases: evs(), sales: evs(), equipped: { ...emptyRpg().equipped } }
+      for (const sl of slots) if (r() < 0.5) rpg.equipped![sl] = r() < 0.2 ? null : items[n(items.length)]
+      if (r() < 0.7) { rpg.classId = classes[n(3)]; rpg.classAt = n(5) }
+      if (r() < 0.7) rpg.equippedAt = n(5)
+      return rpgSave(rpg)
+    }
+    let shownSome = 0
+    for (let i = 0; i < 3000; i++) {
+      const a = side(), b = side(), c = side()
+      const [x, y] = assoc(a, b, c)
+      expect(x).toEqual(y)
+      // and the merge order never changes what is shown
+      expect(visibleItems(x.classId ?? 'theorist', x)).toEqual(visibleItems(y.classId ?? 'theorist', y))
+      if (Object.keys(visibleItems(x.classId ?? 'theorist', x)).length) shownSome++
+    }
+    expect(shownSome).toBeGreaterThan(100) // the generator does reach the interesting cases
   })
 })

@@ -14,7 +14,7 @@ export function TowerCard() {
       <span className="rpg-thumb" aria-hidden="true"><Suspense fallback={null}><TowerThumb /></Suspense></span>
       <span className="world-name">המגדל שלי</span>
       <span className="muted">{state.cls.tower} · רמה <span className="mono">{state.level}</span></span>
-      <span className="world-meta"><span className="mono">{visibleCount(state.cls.id, save.rpg.equipped)}/{itemsForClass(state.cls.id).length}</span> פריטים במגדל</span>
+      <span className="world-meta"><span className="mono">{visibleCount(state.cls.id, save.rpg)}/{itemsForClass(state.cls.id).length}</span> פריטים במגדל</span>
     </a>
   )
 }

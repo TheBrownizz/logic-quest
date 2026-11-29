@@ -6,8 +6,8 @@ export function Coin({ size = 16 }: { size?: number }) {
   return (
     <svg className="rpg-coin" width={size} height={size} viewBox="0 0 16 16" aria-hidden="true">
       <circle cx="8" cy="8" r="7" fill="var(--amber)" />
-      <circle cx="8" cy="8" r="4.6" fill="none" stroke="var(--on-coin)" strokeWidth="1.2" />
-      <path d="M 8 5.4 v 5.2" stroke="var(--on-coin)" strokeWidth="1.4" strokeLinecap="round" />
+      <circle cx="8" cy="8" r="4.6" fill="none" stroke="var(--rpg-on-coin)" strokeWidth="1.2" />
+      <path d="M 8 5.4 v 5.2" stroke="var(--rpg-on-coin)" strokeWidth="1.4" strokeLinecap="round" />
     </svg>
   )
 }
