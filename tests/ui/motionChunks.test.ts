@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 
 /**
@@ -10,8 +11,10 @@ import { dirname, join, relative, resolve } from 'node:path'
  */
 
 const ROOT = resolve(__dirname, '../..')
-/** Names from motion/react that bring the m core or the features into a chunk. */
-const FORBIDDEN_NAMES = ['m', 'motion', 'LazyMotion', 'domAnimation', 'domMax', 'domMin', 'AnimatePresence', 'useAnimate', 'animate']
+/** Allow-list: the only runtime names the main chunk may take from motion/react (~1 kB gzip). Any other
+ *  import from motion, framer-motion or a subpath (useSpring, animate, motion/react-client, …) is flagged. */
+const ALLOWED_NAMES = ['MotionConfig', 'useReducedMotionConfig', 'useReducedMotion']
+const MOTION_PKG = /^(motion|framer-motion)(\/|$)/
 /** Our modules built on `m` (or on the pulse math, which only lazy widgets need). */
 const FORBIDDEN_MODULES = ['src/ui/motion/PathDraw', 'src/ui/motion/SignalPulse', 'src/ui/motion/bumpProps', 'src/ui/motion/motionMath', 'src/ui/motion/MotionScope']
 
@@ -41,9 +44,10 @@ export function mainChunkViolations(entry: string): string[] {
     for (const m of src.matchAll(STATIC)) {
       const [, , typeOnly, clause, spec] = m
       if (typeOnly) continue
-      if (spec === 'motion/react' || spec === 'motion/react-m' || spec === 'framer-motion') {
-        const names = (clause.match(/\{([^}]*)\}/)?.[1] ?? '').split(',').map(n => n.trim().replace(/^type\s+/, '').split(/\s+as\s+/)[0]).filter(Boolean)
-        const hit = spec === 'motion/react-m' || /\*/.test(clause) ? ['*'] : names.filter(n => FORBIDDEN_NAMES.includes(n))
+      if (MOTION_PKG.test(spec)) {
+        const names = (clause.match(/\{([^}]*)\}/)?.[1] ?? '').split(',').map(n => n.trim()).filter(n => n && !/^type\s/.test(n)).map(n => n.split(/\s+as\s+/)[0])
+        const bare = clause.replace(/\{[^}]*\}/, '').replace(/,/g, '').trim()
+        const hit = spec !== 'motion/react' || /\*/.test(clause) || bare ? ['*'] : names.filter(n => !ALLOWED_NAMES.includes(n))
         if (hit.length) bad.push(`${strip(file)}: ${hit.join(', ')} from ${spec}`)
         continue
       }
@@ -67,5 +71,14 @@ describe('the main chunk carries no Motion runtime', () => {
     expect(v.some(x => x.includes('m from motion/react'))).toBe(true)
     expect(v.some(x => x.includes('imports src/ui/motion/SignalPulse'))).toBe(true)
     expect(mainChunkViolations('src/ui/motion/MotionScope.tsx').some(x => x.includes('LazyMotion'))).toBe(true)
+  })
+  it('is an allow-list: unnamed heavy imports (useSpring, motion, react-client) are flagged; MotionConfig is not', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'lq-guard-'))
+    const f = (name: string, body: string) => { const p = join(dir, name); writeFileSync(p, body); return p }
+    expect(mainChunkViolations(f('a.ts', "import { MotionConfig, type Transition } from 'motion/react'\n"))).toEqual([])
+    expect(mainChunkViolations(f('b.ts', "import { useSpring } from 'motion/react'\n")).join()).toContain('useSpring')
+    expect(mainChunkViolations(f('c.ts', "import { animate } from 'motion'\n"))).toHaveLength(1)
+    expect(mainChunkViolations(f('d.ts', "import * as M from 'motion/react-client'\n"))).toHaveLength(1)
+    expect(mainChunkViolations(f('e.ts', "export { useTransform } from 'motion/react'\n"))).toHaveLength(1)
   })
 })
