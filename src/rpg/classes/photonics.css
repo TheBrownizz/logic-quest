@@ -5,10 +5,10 @@
   --rpg-photonics-accent: #ff4d6d;
   --rpg-photonics-glow: #b28cff;
   /* the spectrum between the accent (long wavelength end) and the glow (short end): physical colours, not style */
-  --rpg-photonics-s-orange: #ff9a4d;
-  --rpg-photonics-s-yellow: #ffe14d;
-  --rpg-photonics-s-green: #4dff8a;
-  --rpg-photonics-s-blue: #4d9dff;
+  --rpg-photonics-s-600: #ff9a4d;
+  --rpg-photonics-s-580: #ffe14d;
+  --rpg-photonics-s-530: #4dff8a;
+  --rpg-photonics-s-470: #4d9dff;
 }
 @media (prefers-color-scheme: light) {
   :root {
@@ -16,10 +16,10 @@
     --rpg-photonics-secondary: #8590b8;
     --rpg-photonics-accent: #d62f4f;
     --rpg-photonics-glow: #7a52e0;
-    --rpg-photonics-s-orange: #e0701f;
-    --rpg-photonics-s-yellow: #c9a400;
-    --rpg-photonics-s-green: #1f9d55;
-    --rpg-photonics-s-blue: #2f6fd6;
+    --rpg-photonics-s-600: #e0701f;
+    --rpg-photonics-s-580: #c9a400;
+    --rpg-photonics-s-530: #1f9d55;
+    --rpg-photonics-s-470: #2f6fd6;
   }
 }
 
@@ -35,7 +35,8 @@
 @keyframes rpg-photonics-photon { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -100; } }
 
 /* interference: circular wavefronts leave both slits together and overlap; the screen shows the fringes */
-.rpg-animate .rpg-photonics-wave { animation: rpg-photonics-wave 4.8s linear infinite; transform-box: fill-box; transform-origin: 50% 50%; }
+.rpg-photonics-wave { transform-box: fill-box; transform-origin: 50% 50%; }
+.rpg-animate .rpg-photonics-wave { animation: rpg-photonics-wave 4.8s linear infinite; }
 @keyframes rpg-photonics-wave { 0% { transform: scale(.08); opacity: .9; } 100% { transform: scale(1); opacity: 0; } }
 
 /* laser, prism and the optical table: light flows along the rays */
@@ -71,7 +72,7 @@
 .rpg-animate .is-idle .rpg-photonics-fly-hop { animation: rpg-photonics-bob 4s ease-in-out infinite; }
 @keyframes rpg-photonics-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 .rpg-animate .is-react .rpg-photonics-fly-hop { animation: rpg-photonics-loop 1.2s ease-in-out; }
-@keyframes rpg-photonics-loop { 0%, 100% { transform: translate(0, 0); } 30% { transform: translate(-6px, -8px); } 65% { transform: translate(5px, -4px); } }
+@keyframes rpg-photonics-loop { 0%, 100% { transform: translate(0, 0); } 30% { transform: translate(-3px, -6px); } 65% { transform: translate(3px, -3px); } }
 .rpg-animate .is-celebrate .rpg-photonics-fly-hop { animation: rpg-photonics-rise 1.4s ease-in-out infinite; }
 @keyframes rpg-photonics-rise { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
 .is-celebrate .rpg-photonics-fly-sparks { opacity: 1; }

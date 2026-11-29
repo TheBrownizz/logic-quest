@@ -1,6 +1,6 @@
 import type { FC } from 'react'
 import { FloorShadow, IsoBox, IsoCylinder, OnWall, line } from '../art/kit'
-import { INK, STROKE, TOKENS, WALL_H, WALL_W, isoEllipse, mix, project, pts, roomPt, shade, tint, useSvgId } from '../art/iso'
+import { INK, STROKE, TOKENS, WALL_H, WALL_W, isoBox, isoEllipse, mix, project, pts, roomPt, shade, tint } from '../art/iso'
 import type { ArtProps, ClassArt, CompanionProps } from '../types'
 import './embedded.css'
 
@@ -172,14 +172,14 @@ const PinoutPoster: FC<ArtProps> = ({ palette }) => {
       {left.map((n, i) => (
         <g key={n}>
           <rect x={36} y={ys[i] - 2.8} width={6} height={5.6} fill={stub(n)} {...thin} />
-          <text x={33.5} y={ys[i] + 2} textAnchor="end" fontSize={5.6} fill={INK}>{n}</text>
+          <text x={34.5} y={ys[i] + 1.9} textAnchor="end" fontSize={5} fill={INK}>{n}</text>
           <text x={44.5} y={ys[i] + 1.8} fontSize={4.4} fill={TOKENS.paper}>{i + 1}</text>
         </g>
       ))}
       {right.map((n, i) => (
         <g key={n}>
           <rect x={78} y={ys[i] - 2.8} width={6} height={5.6} fill={stub(n)} {...thin} />
-          <text x={86.5} y={ys[i] + 2} fontSize={5.6} fill={INK}>{n}</text>
+          <text x={85.5} y={ys[i] + 1.9} fontSize={5} fill={INK}>{n}</text>
           <text x={75.5} y={ys[i] + 1.8} textAnchor="end" fontSize={4.4} fill={TOKENS.paper}>{8 - i}</text>
         </g>
       ))}
@@ -198,25 +198,27 @@ const PinoutPoster: FC<ArtProps> = ({ palette }) => {
 /** צג Logic Analyzer (right wall): CS, CLK, MOSI and MISO of a real SPI read (JEDEC ID, command 0x9F; the flash answers 0xEF, Winbond), decoded below. The capture sweeps in from the left. */
 const LogicAnalyzer: FC<ArtProps> = ({ palette }) => {
   const screen = mix(TOKENS.night, palette.primary, 14)
-  const x0 = 34, sb = 38, bw = 7.5, x1 = 102
+  const x0 = 34, sb = 36, bw = 3.9, x1 = 102, N = 16
   const rows = [27, 38, 49, 60]
   const hi = (c: number) => c - 3, lo = (c: number) => c + 3
-  const csPath = `M ${x0} ${hi(rows[0])} H ${sb - 1} V ${lo(rows[0])} H ${sb + 8 * bw + 1} V ${hi(rows[0])} H ${x1}`
+  const csPath = `M ${x0} ${hi(rows[0])} H ${sb - 1} V ${lo(rows[0])} H ${sb + N * bw + 1} V ${hi(rows[0])} H ${x1}`
   let clk = `M ${x0} ${lo(rows[1])}`
-  for (let i = 0; i < 8; i++) clk += ` H ${sb + i * bw + bw / 2} V ${hi(rows[1])} H ${sb + (i + 1) * bw} V ${lo(rows[1])}`
+  for (let i = 0; i < N; i++) clk += ` H ${sb + i * bw + bw / 2} V ${hi(rows[1])} H ${sb + (i + 1) * bw} V ${lo(rows[1])}`
   clk += ` H ${x1}`
+  // '1' high, '0' low, 'z' high impedance (drawn at mid level)
   const data = (bits: string, c: number) => {
+    const lv = (ch: string) => ch === '1' ? hi(c) : ch === '0' ? lo(c) : c
     let d = `M ${x0} ${lo(c)}`, cur = lo(c)
-    for (let i = 0; i < 8; i++) {
-      const y = bits[i] === '1' ? hi(c) : lo(c), x = sb + i * bw
+    for (let i = 0; i < N; i++) {
+      const y = lv(bits[i]), x = sb + i * bw
       d += ` H ${x}${y !== cur ? ` V ${y}` : ''}`; cur = y
     }
-    return `${d} H ${sb + 8 * bw}${cur !== lo(c) ? ` V ${lo(c)}` : ''} H ${x1}`
+    return `${d} H ${sb + N * bw}${cur !== lo(c) ? ` V ${lo(c)}` : ''} H ${x1}`
   }
   const names = ['CS', 'CLK', 'MOSI', 'MISO']
   const colours = [palette.accent, palette.glow, TOKENS.paper, TOKENS.glass]
   const w = 8 * bw
-  const paths = [csPath, clk, data('10011111', rows[2]), data('11101111', rows[3])]
+  const paths = [csPath, clk, data('10011111' + '00000000', rows[2]), data('zzzzzzzz' + '11101111', rows[3])]
   const dec = 72
   return (
     <g className="rpg-embedded-la">
@@ -226,8 +228,12 @@ const LogicAnalyzer: FC<ArtProps> = ({ palette }) => {
       {names.map((n, i) => <text key={n} x={14} y={rows[i] + 1.8} fontSize={5} fill={colours[i]}>{n}</text>)}
       {paths.map((d, i) => <path key={i} d={d} fill="none" stroke={colours[i]} strokeWidth={1.2} strokeLinejoin="round" />)}
       <text x={14} y={dec + 2} fontSize={5} fill={tint(palette.primary, 50)}>SPI</text>
-      <path d={`M ${sb} ${dec} l 2 -3.4 H ${sb + w - 2} l 2 3.4 l -2 3.4 H ${sb + 2} Z`} fill={mix(screen, palette.accent, 30)} stroke={palette.accent} strokeWidth={0.8} />
-      <text x={sb + w / 2} y={dec + 1.9} textAnchor="middle" fontSize={4.6} fill={TOKENS.paper}>W 9F · R EF</text>
+      {[['9F', 'MOSI'], ['EF', 'MISO']].map(([hex, who], k) => (
+        <g key={hex}>
+          <path d={`M ${sb + k * w + 0.4} ${dec} l 1.6 -3.2 H ${sb + (k + 1) * w - 2} l 1.6 3.2 l -1.6 3.2 H ${sb + k * w + 2} Z`} fill={mix(screen, palette.accent, 30)} stroke={palette.accent} strokeWidth={0.8} />
+          <text x={sb + k * w + w / 2} y={dec + 1.8} textAnchor="middle" fontSize={4.6} fill={TOKENS.paper}>{`${hex} ${who}`}</text>
+        </g>
+      ))}
       <g className="rpg-embedded-la-cover" opacity={0}>
         <rect x={x0 - 0.5} y={21} width={x1 - x0 + 1} height={58} fill={screen} />
       </g>
@@ -389,21 +395,17 @@ const DevBoard: FC<ArtProps> = ({ palette }) => {
 
 /** מדפסת תלת־ממד (floor): a Cartesian printer building a small case. The gantry climbs as the part grows one layer at a time, then the print starts again. */
 const Printer: FC<ArtProps> = ({ palette }) => {
-  const id = useSvgId('print')
   const frame = mix(palette.secondary, TOKENS.metal, 20)
-  const zb = 0.42, ph = 1.1, top = zb + ph
+  const zb = 0.42, ph = 0.8, top = zb + ph
   const part = { x: -0.45, y: 0.0, w: 0.9, d: 0.8 }
-  const clipTop = P(part.x, part.y + part.d, top).y - 10, clipBot = P(part.x + part.w, part.y + part.d, zb).y + 6
   const nozzleBase = P(0, 0.4, top)
-  const layers = Array.from({ length: 10 }, (_, k) => zb + 0.09 + k * 0.11)
-  const lay = (z: number) => `${P(part.x, part.y + part.d, z).x},${P(part.x, part.y + part.d, z).y} ${P(part.x + part.w, part.y + part.d, z).x},${P(part.x + part.w, part.y + part.d, z).y} ${P(part.x + part.w, part.y, z).x},${P(part.x + part.w, part.y, z).y}`
-  const gz = top + 0.4
+  const gz = top + 0.3
+  const N = 10
   return (
     <g className="rpg-embedded-printer">
       <FloorShadow r={1.4} />
-      <defs><clipPath id={id}><rect className="rpg-embedded-grow" x={0} y={clipTop} width={120} height={clipBot - clipTop} /></clipPath></defs>
-      <IsoBox x={-1.2} y={-0.95} w={0.22} d={0.22} h={2.64} fill={frame} />
-      <IsoBox x={0.98} y={-0.95} w={0.22} d={0.22} h={2.64} fill={frame} />
+      <IsoBox x={-1.2} y={-0.95} w={0.22} d={0.22} h={2.34} fill={frame} />
+      <IsoBox x={0.98} y={-0.95} w={0.22} d={0.22} h={2.34} fill={frame} />
       <g className="rpg-embedded-gantry">
         <IsoBox x={-1.2} y={-0.95} z={gz + 0.35} w={2.4} d={0.22} h={0.26} fill={shade(frame, 8)} />
       </g>
@@ -415,13 +417,20 @@ const Printer: FC<ArtProps> = ({ palette }) => {
         <circle cx={26} cy={4.5} r={1.8} fill={palette.accent} {...thin} />
       </g>
       <IsoBox x={-0.95} y={-0.5} z={zb - 0.1} w={1.9} d={1.45} h={0.1} fill={shade(TOKENS.metal, 18)} top={tint(TOKENS.metal, 10)} />
-      {/* the part: a small case, its layers drawn on the faces; clipped from the bottom up as it grows */}
-      <g clipPath={`url(#${id})`}>
-        <IsoBox x={part.x} y={part.y} z={zb} w={part.w} d={part.d} h={ph} fill={mix(palette.accent, TOKENS.paper, 30)} />
-        <g stroke={shade(palette.accent, 40)} strokeWidth={0.5} fill="none" opacity={0.8}>
-          {layers.map(z => <polyline key={z} points={lay(z)} />)}
-        </g>
-        <polygon points={`${P(part.x + 0.12, part.y + 0.12, top).x},${P(part.x + 0.12, part.y + 0.12, top).y} ${P(part.x + part.w - 0.12, part.y + 0.12, top).x},${P(part.x + part.w - 0.12, part.y + 0.12, top).y} ${P(part.x + part.w - 0.12, part.y + part.d - 0.12, top).x},${P(part.x + part.w - 0.12, part.y + part.d - 0.12, top).y} ${P(part.x + 0.12, part.y + part.d - 0.12, top).x},${P(part.x + 0.12, part.y + part.d - 0.12, top).y}`} fill={shade(palette.accent, 52)} />
+      {/* the part: a small case of ten layers; each appears in turn, the last one with its own top face */}
+      {Array.from({ length: N }, (_, k) => {
+        const f = isoBox(part.x, part.y, zb + (k * ph) / N, part.w, part.d, ph / N)
+        const c = mix(palette.accent, TOKENS.paper, k % 2 ? 36 : 26), edge = { stroke: shade(palette.accent, 55), strokeWidth: 0.45, strokeLinejoin: 'round' } as const
+        return (
+          <g key={k} className={`rpg-embedded-layer rpg-embedded-layer-${k}`}>
+            <polygon points={f.left} fill={shade(c, 18)} {...edge} />
+            <polygon points={f.right} fill={shade(c, 36)} {...edge} />
+            <polygon points={f.top} fill={c} {...edge} />
+          </g>
+        )
+      })}
+      <g fill="none" {...thin}>
+        <polyline points={`${P(part.x, part.y + part.d, zb).x},${P(part.x, part.y + part.d, zb).y} ${P(part.x + part.w, part.y + part.d, zb).x},${P(part.x + part.w, part.y + part.d, zb).y} ${P(part.x + part.w, part.y, zb).x},${P(part.x + part.w, part.y, zb).y}`} />
       </g>
       {/* the extruder carriage and the nozzle ride the gantry */}
       <g className="rpg-embedded-gantry">
@@ -430,11 +439,11 @@ const Printer: FC<ArtProps> = ({ palette }) => {
         <circle cx={nozzleBase.x} cy={nozzleBase.y + 1.2} r={1.4} fill={palette.glow} />
       </g>
       {/* the frame's top bar carries the filament spool */}
-      <IsoBox x={-1.2} y={-0.95} z={2.5} w={2.4} d={0.22} h={0.14} fill={frame} />
-      <IsoCylinder gx={0} gy={-0.84} z={2.64} r={0.46} h={0.08} fill={palette.accent} top={tint(palette.accent, 10)} />
-      <IsoCylinder gx={0} gy={-0.84} z={2.72} r={0.34} h={0.26} fill={mix(palette.accent, TOKENS.paper, 30)} top={tint(palette.accent, 24)} />
-      <IsoCylinder gx={0} gy={-0.84} z={2.98} r={0.46} h={0.08} fill={palette.accent} top={tint(palette.accent, 10)} />
-      <ellipse {...isoEllipse(0, -0.84, 3.06, 0.12)} fill={shade(palette.accent, 50)} />
+      <IsoBox x={-1.2} y={-0.95} z={2.2} w={2.4} d={0.22} h={0.14} fill={frame} />
+      <IsoCylinder gx={0} gy={-0.84} z={2.34} r={0.46} h={0.08} fill={palette.accent} top={tint(palette.accent, 10)} />
+      <IsoCylinder gx={0} gy={-0.84} z={2.42} r={0.34} h={0.26} fill={mix(palette.accent, TOKENS.paper, 30)} top={tint(palette.accent, 24)} />
+      <IsoCylinder gx={0} gy={-0.84} z={2.68} r={0.46} h={0.08} fill={palette.accent} top={tint(palette.accent, 10)} />
+      <ellipse {...isoEllipse(0, -0.84, 2.76, 0.12)} fill={shade(palette.accent, 50)} />
     </g>
   )
 }

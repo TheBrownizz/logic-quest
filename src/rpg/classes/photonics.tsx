@@ -8,7 +8,7 @@ import './photonics.css'
  * אלקטרו־אופטיקה (Photonics): a laser lab. Dark absorbing walls, a safety interlock lamp, goggles on a hook and the
  * rings of an Airy pattern on the floor. The companion is a butterfly of light. Follows theorist.tsx for grid,
  * stroke and tokens. The seven spectral colours run from the accent (red, long wavelength) to the glow (violet,
- * short wavelength); the four between them are the extra tokens --rpg-photonics-s-* of photonics.css.
+ * short wavelength); the four between them are the extra tokens --rpg-photonics-s-<nm> of photonics.css.
  */
 
 const P = (gx: number, gy: number, gz = 0) => project(gx, gy, gz)
@@ -17,8 +17,8 @@ const f1 = (n: number) => Math.round(n * 10) / 10
 
 /** Red, orange, yellow, green, blue, indigo, violet: wavelength falls, so refraction (and the bend) grows. */
 const spectrum = (p: ClassPalette): string[] => [
-  p.accent, 'var(--rpg-photonics-s-orange)', 'var(--rpg-photonics-s-yellow)', 'var(--rpg-photonics-s-green)',
-  'var(--rpg-photonics-s-blue)', mix('var(--rpg-photonics-s-blue)', p.glow, 50), p.glow,
+  p.accent, 'var(--rpg-photonics-s-600)', 'var(--rpg-photonics-s-580)', 'var(--rpg-photonics-s-530)',
+  'var(--rpg-photonics-s-470)', mix('var(--rpg-photonics-s-470)', p.glow, 50), p.glow,
 ]
 
 /** Plan view of a vertical axis along the iso diagonal: p runs toward the viewer, q to the right (22.6 px and 11.3 px a unit). */
@@ -30,7 +30,7 @@ const Qs = (p: number, q: number, z = 0) => { const a = Q(p, q, z); return `${a.
 /** Absorbing foam panels, goggles on a hook and a hazard sign (left wall); an interlock lamp, a shelf of lenses and a fibre tray (right wall); Airy rings on the floor. */
 const Background: FC<ArtProps> = ({ palette }) => {
   const foam = shade(palette.primary, 16)
-  const yellow = 'var(--rpg-photonics-s-yellow)'
+  const yellow = 'var(--rpg-photonics-s-580)'
   const rings = [1.0, 1.9, 2.8, 3.7, 4.6]
   const panels = (side: 'l' | 'r') => (
     <g stroke={shade(palette.primary, 40)} strokeWidth={STROKE / 2}>
@@ -105,6 +105,7 @@ const Companion: FC<CompanionProps> = ({ palette, mood }) => {
   const wing = (key: string, mirror: boolean) => (
     <g className={`rpg-photonics-fly-wing-${key}`}>
       <g transform={mirror ? 'translate(120 0) scale(-1 1)' : undefined}>
+        <g transform="translate(3.6 4.2) scale(0.94)">
         <path d={hind} fill={`url(#${g})`} {...line} />
         <path d={fore} fill={`url(#${g})`} {...line} />
         <g fill="none" stroke={tint(palette.glow, 55)} strokeWidth={0.9} strokeLinecap="round" opacity={0.85}>
@@ -112,6 +113,7 @@ const Companion: FC<CompanionProps> = ({ palette, mood }) => {
         </g>
         {spots.map(([x, y, r], i) => <circle key={i} cx={x} cy={y} r={r} fill={spec[(i * 2) % 7]} {...thin} />)}
         <circle cx={38} cy={76} r={3.2} fill={spec[4]} {...thin} />
+        </g>
       </g>
     </g>
   )
@@ -273,32 +275,37 @@ const Laser: FC<ArtProps> = ({ palette }) => {
 /** מנסרה (floor): a glass prism on a turntable. White light enters, refracts at both faces and fans out: red bends least, violet most, in the order of the spectrum. The light flows through. */
 const Prism: FC<ArtProps> = ({ palette }) => {
   const spec = spectrum(palette)
-  const zb = 0.2, zt = 1.35, zr = 0.8
-  const A = { p: 0, q: -0.65 }, B1 = { p: -0.75, q: 0.65 }, B2 = { p: 0.75, q: 0.65 }
+  const zb = 0.2, zt = 1.5, zr = 0.85
+  // the beam crosses the screen along q; the apex points to the back, the base (toward the viewer) faces front
+  const A = { p: -0.97, q: 0 }, B1 = { p: 0.5, q: -0.85 }, B2 = { p: 0.5, q: 0.85 }
   const tri = (z: number) => `${Qs(A.p, A.q, z)} ${Qs(B1.p, B1.q, z)} ${Qs(B2.p, B2.q, z)}`
   const face = (a: { p: number; q: number }, b: { p: number; q: number }) => `${Qs(a.p, a.q, zb)} ${Qs(b.p, b.q, zb)} ${Qs(b.p, b.q, zt)} ${Qs(a.p, a.q, zt)}`
-  const E1 = { p: -0.375, q: 0 }, E2 = { p: 0.375, q: 0 }
+  const E1 = { p: -0.235, q: -0.425 }, E2 = { p: -0.235, q: 0.425 }
   const din = (-18.6) * Math.PI / 180
-  const S = { p: E1.p - 1.1 * Math.cos(din), q: E1.q - 1.1 * Math.sin(din) }
-  const outs = [16, 20, 24, 28, 32, 36, 40].map((deg, i) => {
-    const a = deg * Math.PI / 180, L = 2.1
-    return { c: spec[i], p: E2.p + L * Math.cos(a), q: E2.q + L * Math.sin(a) }
+  const S = { p: E1.p - 1.0 * Math.sin(din), q: E1.q - 1.0 * Math.cos(din) }
+  // deviation toward the base grows as the wavelength falls: red least, violet most (exaggerated to read at this size)
+  const outs = [14, 20, 26, 32, 38, 44, 50].map((deg, i) => {
+    const a = deg * Math.PI / 180, L = 2.0
+    return { c: spec[i], p: E2.p + L * Math.sin(a), q: E2.q + L * Math.cos(a) }
   })
   const L = (a: { p: number; q: number }, b: { p: number; q: number }) => ({ x1: Q(a.p, a.q, zr).x, y1: Q(a.p, a.q, zr).y, x2: Q(b.p, b.q, zr).x, y2: Q(b.p, b.q, zr).y })
   return (
     <g className="rpg-photonics-prism">
-      <FloorShadow r={1.2} />
-      <IsoCylinder r={0.85} h={0.12} fill={palette.secondary} top={tint(palette.secondary, 10)} />
-      <IsoCylinder r={0.7} z={0.12} h={0.08} fill={shade(TOKENS.metal, 18)} top={TOKENS.metal} />
-      {/* the glass: back face, front face, top */}
-      <polygon points={face(A, B1)} fill={mix(TOKENS.glass, 'transparent', 55)} {...thin} />
-      <polygon points={`${Qs(E2.p, E2.q, zr)} ${Qs(outs[6].p, outs[6].q, zr)} ${Qs(outs[0].p, outs[0].q, zr)}`} fill={mix(TOKENS.paper, 'transparent', 84)} />
-      <polygon points={face(A, B2)} fill={mix(TOKENS.glass, 'transparent', 38)} {...line} />
-      <polygon points={tri(zt)} fill={mix(TOKENS.glass, TOKENS.paper, 35)} {...line} />
+      <FloorShadow r={1.3} />
+      <IsoCylinder r={1.05} h={0.12} fill={palette.secondary} top={tint(palette.secondary, 10)} />
+      <IsoCylinder r={0.95} z={0.12} h={0.08} fill={shade(TOKENS.metal, 18)} top={TOKENS.metal} />
+      {/* the glass: the two back faces, then the front (base) face and the top */}
+      <polygon points={face(A, B1)} fill={mix(TOKENS.glass, 'transparent', 62)} {...thin} />
+      <polygon points={face(A, B2)} fill={mix(TOKENS.glass, 'transparent', 62)} {...thin} />
+      <polygon points={`${Qs(E2.p, E2.q, zr)} ${Qs(outs[6].p, outs[6].q, zr)} ${Qs(outs[0].p, outs[0].q, zr)}`} fill={mix(TOKENS.paper, 'transparent', 86)} />
       <g fill="none" strokeLinecap="round">
         <line {...L(S, E1)} stroke={mix(TOKENS.paper, 'transparent', 60)} strokeWidth={4.4} />
         <line {...L(S, E1)} stroke={TOKENS.paper} strokeWidth={1.8} />
         <line {...L(E1, E2)} stroke={tint(TOKENS.paper, 30)} strokeWidth={1.4} />
+      </g>
+      <polygon points={face(B1, B2)} fill={mix(TOKENS.glass, 'transparent', 55)} {...line} />
+      <polygon points={tri(zt)} fill={mix(TOKENS.glass, TOKENS.paper, 35)} {...line} />
+      <g fill="none" strokeLinecap="round">
         {outs.map((o, i) => <line key={i} {...L(E2, o)} stroke={o.c} strokeWidth={2} />)}
         <g className="rpg-photonics-flow" strokeDasharray="2 10" stroke={tint(TOKENS.paper, 60)} strokeWidth={0.9}>
           <line {...L(S, E1)} />
@@ -311,7 +318,7 @@ const Prism: FC<ArtProps> = ({ palette }) => {
 
 /** סליל סיב אופטי (floor): a reel of single-mode fibre (yellow jacket) with a connector on its tail. Pulses of light run along the winding. */
 const FiberSpool: FC<ArtProps> = ({ palette }) => {
-  const yellow = 'var(--rpg-photonics-s-yellow)'
+  const yellow = 'var(--rpg-photonics-s-580)'
   const R = 0.62, turns = 9, z0 = 0.2, pitch = 0.075
   // the front half of every turn of the winding (right to left on the front face)
   const arcs = Array.from({ length: turns }, (_, n) => {
@@ -340,7 +347,7 @@ const FiberSpool: FC<ArtProps> = ({ palette }) => {
       {/* the tail and its connector */}
       <path d={tail} fill="none" stroke={INK} strokeWidth={3.6} strokeLinecap="round" />
       <path d={tail} fill="none" stroke={yellow} strokeWidth={2} strokeLinecap="round" />
-      <IsoBox x={0.82} y={1.1} w={0.22} d={0.3} h={0.16} fill="var(--rpg-photonics-s-blue)" />
+      <IsoBox x={0.82} y={1.1} w={0.22} d={0.3} h={0.16} fill="var(--rpg-photonics-s-470)" />
       <circle cx={P(0.93, 1.4, 0.1).x} cy={P(0.93, 1.4, 0.1).y} r={1.6} fill={palette.glow} />
     </g>
   )

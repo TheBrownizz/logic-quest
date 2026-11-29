@@ -1,6 +1,6 @@
 import type { FC } from 'react'
 import { FloorShadow, IsoBox, IsoCylinder, OnWall, line } from '../art/kit'
-import { INK, STROKE, TOKENS, WALL_H, WALL_W, isoEllipse, mix, project, pts, roomPt, shade, tint, useSvgId } from '../art/iso'
+import { INK, STROKE, TOKENS, WALL_H, WALL_W, isoBox, isoEllipse, mix, project, pts, roomPt, shade, tint, useSvgId } from '../art/iso'
 import type { ArtProps, ClassArt, CompanionProps } from '../types'
 import './biomed.css'
 
@@ -205,7 +205,7 @@ const MriScan: FC<ArtProps> = ({ palette }) => {
         <g key={t.i}>
           <rect x={t.x} y={t.y} width={28} height={34} rx={1} fill={TOKENS.night} {...thin} />
           <Slice cx={t.x + 14} cy={t.y + 17} k={t.i} palette={palette} />
-          <text x={t.x + 2} y={t.y + 5.4} fontSize={3.8} fill={TOKENS.glass}>{`T1 z${t.i + 1}`}</text>
+          <text x={t.x + 1.6} y={t.y + 32.6} fontSize={3.4} fill={TOKENS.glass}>{`T1 z${t.i + 1}`}</text>
           <rect className="rpg-biomed-slice" x={t.x - 1} y={t.y - 1} width={30} height={36} rx={1.5} fill="none" stroke={palette.accent} strokeWidth={1.6} opacity={0} style={{ animationDelay: `${t.i}s` }} />
         </g>
       ))}
@@ -238,8 +238,8 @@ const Microscope: FC<ArtProps> = ({ palette }) => {
         {cells.map(([dx, dy, r], i) => <ellipse key={i} {...isoEllipse(dx + 0.1, dy, 1.36, r)} fill={i % 2 ? palette.accent : palette.secondary} stroke={INK} strokeWidth={0.4} />)}
       </g>
       {/* the objectives, turret and body tube */}
-      <rect x={56} y={52} width={5} height={14} rx={1.4} fill={shade(TOKENS.metal, 22)} {...thin} />
-      <rect x={63.5} y={54} width={4.5} height={10} rx={1.4} fill={TOKENS.metal} {...thin} />
+      <rect x={56} y={50} width={5} height={16} rx={1.4} fill={shade(TOKENS.metal, 22)} {...thin} />
+      <rect x={63.5} y={50} width={4.5} height={12} rx={1.4} fill={TOKENS.metal} {...thin} />
       <path d="M 52 50 L 72 50 L 68 44 L 56 44 Z" fill={palette.accent} {...line} />
       <rect x={56} y={26} width={13} height={20} rx={2} fill={body} {...line} />
       <rect x={58} y={28} width={3} height={16} fill={tint(body, 30)} />
@@ -263,21 +263,22 @@ function isoBoxPts(x: number, y: number, z: number, w: number, d: number): strin
 /** דגם DNA (floor): a double helix between two plates. The two sugar-phosphate backbones cross front and back; the rungs are base pairs (A-T, G-C). It turns slowly: a screw's turn is a slide along its axis, so the pattern climbs. */
 const Dna: FC<ArtProps> = ({ palette }) => {
   const id = useSvgId('dna')
-  const cx = 60, A = 14, pitch = 22, yTop = 40, yBot = 92
+  // B-DNA proportions: the strands are 0.75 pi apart (a wide major and a narrow minor groove), pitch about 1.7 times the width
+  const cx = 60, A = 9, pitch = 30, yTop = 40, yBot = 92, off = 0.75 * Math.PI
   const a = shade(palette.accent, 6), b = mix(palette.glow, palette.primary, 10)
   const pairs: [string, string][] = [[palette.accent, palette.glow], [tint(palette.primary, 30), TOKENS.paper], [palette.glow, palette.accent], [TOKENS.paper, tint(palette.primary, 30)]]
-  // the helix is drawn over one turn more at the top, so sliding down one pitch loops seamlessly
-  const phi0 = 0, phi1 = (yBot - (yTop - pitch)) / pitch * 2 * Math.PI
+  // drawn over one turn more at the top, so sliding down one pitch loops seamlessly
+  const phi1 = (yBot - (yTop - pitch)) / pitch * 2 * Math.PI
   const yOf = (ph: number) => yBot - (ph / (2 * Math.PI)) * pitch
-  const xOf = (ph: number, s: number) => cx + A * Math.sin(ph + s * Math.PI)
-  const dOf = (ph: number, s: number) => Math.cos(ph + s * Math.PI)
+  const xOf = (ph: number, s: number) => cx + A * Math.sin(ph + s * off)
+  const dOf = (ph: number, s: number) => Math.cos(ph + s * off)
   type Run = { d: string; front: boolean; s: number }
   const runs: Run[] = []
   const step = Math.PI / 18
   for (const s of [0, 1]) {
-    let cur: string[] = [], front = dOf(phi0, s) > 0
+    let cur: string[] = [], front = dOf(0, s) > 0
     const flush = () => { if (cur.length > 1) runs.push({ d: cur.join(' '), front, s }); cur = [] }
-    for (let ph = phi0; ph <= phi1 + 1e-6; ph += step) {
+    for (let ph = 0; ph <= phi1 + 1e-6; ph += step) {
       const fr = dOf(ph, s) > 0
       if (fr !== front) { flush(); front = fr }
       cur.push(`${cur.length ? 'L' : 'M'} ${f1(xOf(ph, s))} ${f1(yOf(ph))}`)
@@ -288,16 +289,17 @@ const Dna: FC<ArtProps> = ({ palette }) => {
   for (let k = 0; k * (Math.PI / 5) <= phi1; k++) { const ph = k * Math.PI / 5; rungs.push({ y: yOf(ph), x0: xOf(ph, 0), x1: xOf(ph, 1), k }) }
   const draw = (r: Run, i: number) => (
     <g key={i} fill="none" strokeLinecap="round" strokeLinejoin="round">
-      <path d={r.d} stroke={INK} strokeWidth={5.4} />
-      <path d={r.d} stroke={r.s ? b : a} strokeWidth={3.4} opacity={r.front ? 1 : 0.8} />
+      <path d={r.d} stroke={INK} strokeWidth={4} />
+      <path d={r.d} stroke={r.s ? b : a} strokeWidth={2.6} opacity={r.front ? 1 : 0.8} />
     </g>
   )
   return (
     <g className="rpg-biomed-dna">
       <FloorShadow r={0.9} />
       <IsoCylinder r={0.72} h={0.2} fill={palette.secondary} top={tint(palette.secondary, 12)} />
+      <IsoCylinder r={0.62} z={0.2} h={0.12} fill={TOKENS.metal} top={tint(TOKENS.metal, 14)} />
       <defs><clipPath id={id}><rect x={20} y={yTop} width={80} height={yBot - yTop} /></clipPath></defs>
-      <rect x={cx - 1.4} y={yTop} width={2.8} height={yBot - yTop} fill={TOKENS.metal} {...thin} />
+      <rect x={cx - 1.2} y={yTop} width={2.4} height={yBot - yTop} fill={TOKENS.metal} {...thin} />
       <g clipPath={`url(#${id})`}>
         <g className="rpg-biomed-helix">
           {runs.filter(r => !r.front).map(draw)}
@@ -305,21 +307,16 @@ const Dna: FC<ArtProps> = ({ palette }) => {
             const [c0, c1] = pairs[r.k % 4], m = (r.x0 + r.x1) / 2
             return (
               <g key={r.k} strokeLinecap="round">
-                <line x1={r.x0} y1={r.y} x2={r.x1} y2={r.y} stroke={INK} strokeWidth={4.4} />
-                <line x1={r.x0} y1={r.y} x2={m} y2={r.y} stroke={c0} strokeWidth={2.6} />
-                <line x1={m} y1={r.y} x2={r.x1} y2={r.y} stroke={c1} strokeWidth={2.6} />
+                <line x1={r.x0} y1={r.y} x2={r.x1} y2={r.y} stroke={INK} strokeWidth={2.4} />
+                <line x1={r.x0} y1={r.y} x2={m} y2={r.y} stroke={c0} strokeWidth={1.3} />
+                <line x1={m} y1={r.y} x2={r.x1} y2={r.y} stroke={c1} strokeWidth={1.3} />
               </g>
             )
           })}
           {runs.filter(r => r.front).map(draw)}
         </g>
       </g>
-      <IsoCylinder r={0.62} z={0.2} h={0.12} fill={TOKENS.metal} top={tint(TOKENS.metal, 14)} />
-      <g>
-        <ellipse cx={cx} cy={yTop - 1} rx={20} ry={5.2} fill={tint(TOKENS.metal, 14)} {...line} />
-        <path d={`M ${cx - 20} ${yTop - 1} v 4 a 20 5.2 0 0 0 40 0 v -4`} fill={shade(TOKENS.metal, 18)} {...line} />
-        <ellipse cx={cx} cy={yTop - 1} rx={20} ry={5.2} fill={tint(TOKENS.metal, 14)} {...line} />
-      </g>
+      <IsoCylinder r={0.62} z={(100 - yTop) / 20 - 0.1} h={0.12} fill={TOKENS.metal} top={tint(TOKENS.metal, 14)} />
     </g>
   )
 }
@@ -368,10 +365,15 @@ const Prosthetic: FC<ArtProps> = ({ palette }) => {
 
 /** צנטריפוגה (floor): a benchtop centrifuge with its lid open. Eight tubes, filled with different liquids, circle the rotor; the display reads the speed. */
 const Centrifuge: FC<ArtProps> = ({ palette }) => {
-  const zt = 0.95
-  const orbit = isoEllipse(0, 0.05, zt + 0.1, 0.5)
-  const path = `M ${orbit.cx + orbit.rx} ${orbit.cy} A ${orbit.rx} ${orbit.ry} 0 1 1 ${orbit.cx - orbit.rx} ${orbit.cy} A ${orbit.rx} ${orbit.ry} 0 1 1 ${orbit.cx + orbit.rx} ${orbit.cy}`
+  const id = useSvgId('fuge')
+  const zt = 0.95, zl = zt + 0.12
+  const orbit = isoEllipse(0, 0.05, zl - 0.06, 0.55)
   const liquids = [palette.accent, palette.glow, TOKENS.paper, palette.accent, palette.glow, TOKENS.paper, palette.accent, palette.glow]
+  // the lid: a slab with a round glass window (even-odd hole in its top face); the tubes circle under the glass
+  const lid = isoBox(-1.15, -1.0, zt, 2.3, 2.0, 0.12)
+  const win = isoEllipse(0, 0.05, zl, 0.8)
+  const hole = `M ${win.cx + win.rx} ${win.cy} A ${win.rx} ${win.ry} 0 1 1 ${win.cx - win.rx} ${win.cy} A ${win.rx} ${win.ry} 0 1 1 ${win.cx + win.rx} ${win.cy} Z`
+  const topPath = `M ${lid.top.split(' ').join(' L ')} Z ${hole}`
   return (
     <g className="rpg-biomed-fuge">
       <FloorShadow r={1.4} />
@@ -383,18 +385,28 @@ const Centrifuge: FC<ArtProps> = ({ palette }) => {
         <circle cx={26} cy={8.5} r={3.4} fill={palette.accent} {...thin} /><line x1={26} y1={8.5} x2={27.6} y2={6} {...thin} />
         <rect x={31} y={5} width={4} height={7} rx={1} fill={palette.glow} {...thin} />
       </g>
-      {/* the chamber: a dark bowl, a metal rotor disc and the open lid standing at the back */}
-      <ellipse {...isoEllipse(0, 0.05, zt, 0.85)} fill={shade(TOKENS.night, 10)} {...line} />
-      <ellipse {...isoEllipse(0, 0.05, zt - 0.02, 0.7)} fill={shade(TOKENS.metal, 20)} {...thin} />
-      <ellipse {...isoEllipse(0, 0.05, zt + 0.0, 0.2)} fill={TOKENS.metal} {...thin} />
-      <IsoBox x={-1.0} y={-1.0} z={0.95} w={2.0} d={0.1} h={0.8} fill={mix(palette.primary, TOKENS.glass, 40)} />
-      {liquids.map((c, k) => (
-        <g key={k} className="rpg-biomed-tube" style={{ offsetPath: `path("${path}")`, offsetDistance: `${k * 12.5}%`, animationDelay: `${-k * 0.3}s` }}>
-          <rect x={-2.4} y={-11} width={4.8} height={12} rx={2.2} fill={mix(TOKENS.glass, 'transparent', 30)} {...thin} />
-          <rect x={-1.8} y={-6} width={3.6} height={6.4} rx={1.6} fill={c} />
-          <rect x={-2.6} y={-12} width={5.2} height={2.6} rx={1} fill={palette.secondary} {...thin} />
-        </g>
-      ))}
+      {/* the chamber under the lid */}
+      <ellipse {...win} fill={shade(TOKENS.night, 10)} />
+      <ellipse {...isoEllipse(0, 0.05, zl - 0.02, 0.7)} fill={shade(TOKENS.metal, 20)} {...thin} />
+      <ellipse {...isoEllipse(0, 0.05, zl, 0.16)} fill={TOKENS.metal} {...thin} />
+      <defs><clipPath id={id}><ellipse {...win} /></clipPath></defs>
+      <g clipPath={`url(#${id})`}>
+      {liquids.map((c, k) => {
+        const th = (k * Math.PI) / 4
+        return (
+          <g key={k} className="rpg-biomed-tube" transform={`translate(${f1(orbit.cx + orbit.rx * Math.cos(th))} ${f1(orbit.cy + orbit.ry * Math.sin(th))})`} style={{ animationDelay: `${f1(-k * 2.8 / 8)}s` }}>
+            <rect x={-2.4} y={-11} width={4.8} height={12} rx={2.2} fill={mix(TOKENS.glass, 'transparent', 30)} {...thin} />
+            <rect x={-1.8} y={-6} width={3.6} height={6.4} rx={1.6} fill={c} />
+            <rect x={-2.6} y={-12} width={5.2} height={2.6} rx={1} fill={palette.secondary} {...thin} />
+          </g>
+        )
+      })}
+      </g>
+      <polygon points={lid.left} fill={shade(palette.primary, 24)} {...line} />
+      <polygon points={lid.right} fill={shade(palette.primary, 42)} {...line} />
+      <path d={topPath} fillRule="evenodd" fill={tint(palette.primary, 24)} {...line} />
+      <ellipse {...win} fill={mix(TOKENS.glass, 'transparent', 72)} {...thin} />
+      <path d={`M ${win.cx - win.rx * 0.7} ${win.cy - win.ry * 0.35} Q ${win.cx - win.rx * 0.3} ${win.cy - win.ry * 0.8} ${win.cx + win.rx * 0.15} ${win.cy - win.ry * 0.85}`} fill="none" stroke={mix(TOKENS.paper, 'transparent', 25)} strokeWidth={1.2} strokeLinecap="round" />
     </g>
   )
 }

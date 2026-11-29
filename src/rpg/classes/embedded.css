@@ -33,8 +33,8 @@
 .rpg-animate .rpg-embedded-la-cursor { animation: rpg-embedded-la-cursor 7s linear infinite; }
 @keyframes rpg-embedded-la-cursor {
   0% { opacity: 1; transform: translateX(0); }
-  62% { opacity: 1; transform: translateX(68px); }
-  63%, 100% { opacity: 0; transform: translateX(68px); }
+  62% { opacity: 1; transform: translateX(66px); }
+  63%, 100% { opacity: 0; transform: translateX(66px); }
 }
 
 /* oscilloscope: the beam draws the trace across the screen, holds, and sweeps again */
@@ -63,11 +63,29 @@
 .rpg-animate .rpg-embedded-led-3 { animation: rpg-embedded-bit 8s step-end infinite; }
 @keyframes rpg-embedded-bit { 0% { opacity: .15; } 50%, 100% { opacity: 1; } }
 
-/* 3D printer: the part grows layer by layer from the bed and the gantry climbs with it */
-.rpg-animate .rpg-embedded-grow { animation: rpg-embedded-grow 9s linear infinite; transform-box: fill-box; transform-origin: 50% 100%; }
-@keyframes rpg-embedded-grow { 0% { transform: scaleY(.02); } 82%, 100% { transform: scaleY(1); } }
+/* 3D printer: the ten layers of the part appear one after another while the gantry climbs; then the print starts again */
+.rpg-animate .rpg-embedded-layer-0 { animation: rpg-embedded-layer-0 9s step-end infinite; }
+.rpg-animate .rpg-embedded-layer-1 { animation: rpg-embedded-layer-1 9s step-end infinite; }
+.rpg-animate .rpg-embedded-layer-2 { animation: rpg-embedded-layer-2 9s step-end infinite; }
+.rpg-animate .rpg-embedded-layer-3 { animation: rpg-embedded-layer-3 9s step-end infinite; }
+.rpg-animate .rpg-embedded-layer-4 { animation: rpg-embedded-layer-4 9s step-end infinite; }
+.rpg-animate .rpg-embedded-layer-5 { animation: rpg-embedded-layer-5 9s step-end infinite; }
+.rpg-animate .rpg-embedded-layer-6 { animation: rpg-embedded-layer-6 9s step-end infinite; }
+.rpg-animate .rpg-embedded-layer-7 { animation: rpg-embedded-layer-7 9s step-end infinite; }
+.rpg-animate .rpg-embedded-layer-8 { animation: rpg-embedded-layer-8 9s step-end infinite; }
+.rpg-animate .rpg-embedded-layer-9 { animation: rpg-embedded-layer-9 9s step-end infinite; }
+@keyframes rpg-embedded-layer-0 { 0% { opacity: 0; } 8.2%, 100% { opacity: 1; } }
+@keyframes rpg-embedded-layer-1 { 0% { opacity: 0; } 16.4%, 100% { opacity: 1; } }
+@keyframes rpg-embedded-layer-2 { 0% { opacity: 0; } 24.6%, 100% { opacity: 1; } }
+@keyframes rpg-embedded-layer-3 { 0% { opacity: 0; } 32.8%, 100% { opacity: 1; } }
+@keyframes rpg-embedded-layer-4 { 0% { opacity: 0; } 41.0%, 100% { opacity: 1; } }
+@keyframes rpg-embedded-layer-5 { 0% { opacity: 0; } 49.2%, 100% { opacity: 1; } }
+@keyframes rpg-embedded-layer-6 { 0% { opacity: 0; } 57.4%, 100% { opacity: 1; } }
+@keyframes rpg-embedded-layer-7 { 0% { opacity: 0; } 65.6%, 100% { opacity: 1; } }
+@keyframes rpg-embedded-layer-8 { 0% { opacity: 0; } 73.8%, 100% { opacity: 1; } }
+@keyframes rpg-embedded-layer-9 { 0% { opacity: 0; } 82.0%, 100% { opacity: 1; } }
 .rpg-animate .rpg-embedded-gantry { animation: rpg-embedded-gantry 9s linear infinite; }
-@keyframes rpg-embedded-gantry { 0% { transform: translateY(22px); } 82%, 100% { transform: translateY(0); } }
+@keyframes rpg-embedded-gantry { 0% { transform: translateY(16px); } 82%, 100% { transform: translateY(0); } }
 
 /* the cat: idle blinks and swishes its tail; react twitches the ears and tilts; celebrate hops with sparks */
 .rpg-embedded-cat-lids ellipse { transform: scaleY(0); transform-box: fill-box; transform-origin: 50% 0%; }

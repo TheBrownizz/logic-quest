@@ -19,9 +19,9 @@
 @keyframes rpg-biomed-tick { to { transform: rotate(360deg); } }
 
 /* ECG monitor: the trace is rewritten left to right; a gap runs ahead of the bright writing dot */
-.rpg-animate .rpg-biomed-trace { stroke-dasharray: 78 22; animation: rpg-biomed-sweep 3.6s linear infinite; }
+.rpg-animate .rpg-biomed-trace { stroke-dasharray: 78 22; animation: rpg-biomed-sweep 1.67s linear infinite; }
 @keyframes rpg-biomed-sweep { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -100; } }
-.rpg-animate .rpg-biomed-trace-dot { opacity: 1; stroke-dasharray: .01 199.99; animation: rpg-biomed-dot 3.6s linear infinite; }
+.rpg-animate .rpg-biomed-trace-dot { opacity: 1; stroke-dasharray: .01 199.99; animation: rpg-biomed-dot 1.67s linear infinite; }
 @keyframes rpg-biomed-dot { from { stroke-dashoffset: 22; } to { stroke-dashoffset: -78; } }
 
 /* MRI: the scan steps through the six slices, one a second */
@@ -32,9 +32,9 @@
 .rpg-animate .rpg-biomed-slide { animation: rpg-biomed-scan 7s ease-in-out infinite alternate; }
 @keyframes rpg-biomed-scan { from { transform: translate(-5px, -2.5px); } to { transform: translate(5px, 2.5px); } }
 
-/* DNA: the helix turns; a turn of a screw is a slide along its axis, one pitch (22 px) a turn */
+/* DNA: the helix turns; a turn of a screw is a slide along its axis, one pitch (30 px) a turn */
 .rpg-animate .rpg-biomed-helix { animation: rpg-biomed-turn 6s linear infinite; }
-@keyframes rpg-biomed-turn { from { transform: translateY(0); } to { transform: translateY(22px); } }
+@keyframes rpg-biomed-turn { from { transform: translateY(0); } to { transform: translateY(30px); } }
 
 /* prosthetic hand: the muscle fires, the fingers close into a grip and open again */
 .rpg-biomed-finger, .rpg-biomed-thumb { transform-box: fill-box; transform-origin: 50% 100%; }
@@ -44,10 +44,27 @@
 .rpg-animate .rpg-biomed-thumb { animation: rpg-biomed-pinch 5s ease-in-out infinite; }
 @keyframes rpg-biomed-pinch { 0%, 12%, 90%, 100% { transform: rotate(0deg); } 38%, 66% { transform: rotate(26deg); } }
 
-/* centrifuge: the tubes circle the rotor */
-.rpg-biomed-tube { offset-rotate: 0deg; }
+/* centrifuge: the tubes circle the rotor, evenly spaced, at a steady angular speed (16 points of a circle seen in isometry) */
 .rpg-animate .rpg-biomed-tube { animation: rpg-biomed-orbit 2.8s linear infinite; }
-@keyframes rpg-biomed-orbit { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+@keyframes rpg-biomed-orbit {
+  0% { transform: translate(71.6px, 80.2px); }
+  6.25% { transform: translate(70.7px, 82.6px); }
+  12.5% { transform: translate(68.0px, 84.6px); }
+  18.75% { transform: translate(64.0px, 85.9px); }
+  25% { transform: translate(59.2px, 86.4px); }
+  31.25% { transform: translate(54.4px, 85.9px); }
+  37.5% { transform: translate(50.4px, 84.6px); }
+  43.75% { transform: translate(47.7px, 82.6px); }
+  50% { transform: translate(46.8px, 80.2px); }
+  56.25% { transform: translate(47.7px, 77.8px); }
+  62.5% { transform: translate(50.4px, 75.8px); }
+  68.75% { transform: translate(54.4px, 74.5px); }
+  75% { transform: translate(59.2px, 74.0px); }
+  81.25% { transform: translate(64.0px, 74.5px); }
+  87.5% { transform: translate(68.0px, 75.8px); }
+  93.75% { transform: translate(70.7px, 77.8px); }
+  100% { transform: translate(71.6px, 80.2px); }
+}
 
 /* the hedgehog: idle breathes and its electrode beads blink in turn; react puffs the spines; celebrate hops and flashes every bead */
 .rpg-biomed-hog-hop, .rpg-biomed-hog-spines, .rpg-biomed-hog-body { transform-box: fill-box; }
@@ -55,7 +72,7 @@
 .rpg-biomed-hog-lid { transform: scaleY(0); transform-box: fill-box; transform-origin: 50% 0%; }
 .rpg-animate .rpg-biomed-tip { animation: rpg-biomed-bead 4.2s ease-in-out infinite; }
 @keyframes rpg-biomed-bead { 0%, 70%, 100% { opacity: 1; } 80% { opacity: .2; } }
-.rpg-animate .is-idle .rpg-biomed-hog-body { animation: rpg-biomed-breathe 3.6s ease-in-out infinite; transform-origin: 50% 100%; }
+.rpg-animate .is-idle .rpg-biomed-hog-body { animation: rpg-biomed-breathe 1.67s ease-in-out infinite; transform-origin: 50% 100%; }
 @keyframes rpg-biomed-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.015, 1.03); } }
 .rpg-animate .rpg-biomed-hog-lid { animation: rpg-biomed-hog-blink 5.5s infinite; }
 @keyframes rpg-biomed-hog-blink { 0%, 90%, 100% { transform: scaleY(0); } 93% { transform: scaleY(1); } }

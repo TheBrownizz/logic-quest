@@ -43,8 +43,33 @@ for (const cls of CLASSES) {
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await expect(page.locator('svg.rpg-tower.rpg-animate')).toHaveCount(1)
     expect(await page.evaluate(() => document.querySelector('svg.rpg-tower')!.getAnimations({ subtree: true }).length)).toBeGreaterThanOrEqual(7)
+    // every signature item animates on its own
+    for (const i of itemsForClass(cls).filter(i => i.classId !== 'shared')) {
+      const n = await page.locator(`[data-item="${i.id}"]`).evaluate(el => el.getAnimations({ subtree: true }).length)
+      expect(n, i.id).toBeGreaterThan(0)
+    }
   })
 }
+
+test('the static wavefronts and tubes (reduced motion, thumbnails) sit inside their item', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  for (const cls of ['photonics', 'biomed'] as const) {
+    await seed(page, fullTower(cls))
+    await page.goto('/#/tower')
+    await page.reload()
+    await expect(page.locator('svg.rpg-tower')).toBeVisible()
+    const bad = await page.evaluate(() => {
+      const out: string[] = []
+      for (const el of document.querySelectorAll('.rpg-photonics-wave, .rpg-biomed-tube')) {
+        const host = el.closest('[data-item]')!.getBoundingClientRect(), r = el.getBoundingClientRect()
+        const cx = r.x + r.width / 2, cy = r.y + r.height / 2
+        if (cx < host.x || cx > host.right || cy < host.y || cy > host.bottom) out.push(el.getAttribute('class')!)
+      }
+      return out
+    })
+    expect(bad).toEqual([])
+  }
+})
 
 test('the three companions in the class picker, at 3x', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
