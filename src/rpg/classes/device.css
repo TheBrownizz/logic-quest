@@ -30,7 +30,9 @@
   96%, 100% { transform: translate(66px, 12px); opacity: 0; }
 }
 
-/* I-V curve: the tracer's spot sweeps along the top output curve, V_DS rising */
+/* I-V curve: the tracer's spot sweeps along the top output curve, V_DS rising (hidden where offset-path is unsupported, so it never sits on the bezel) */
+.rpg-device-trace { opacity: 0; }
+@supports (offset-path: path('M 0 0')) { .rpg-device-trace { opacity: 1; } }
 .rpg-animate .rpg-device-trace { animation: rpg-device-trace 4.5s ease-in-out infinite; offset-rotate: 0deg; }
 @keyframes rpg-device-trace { 0% { offset-distance: 0%; } 85%, 100% { offset-distance: 100%; } }
 

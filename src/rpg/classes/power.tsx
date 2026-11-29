@@ -206,7 +206,7 @@ const GridPanel: FC<ArtProps> = ({ palette }) => {
       <g fill={palette.glow} fontSize={7.4} fontWeight={700}>
         <text x={14} y={58}>50.0 Hz</text><text x={14} y={69} fill={palette.accent}>400 kV</text>
       </g>
-      <path d="M 14 80 L 20 76 L 26 82 L 32 74 L 38 80" fill="none" stroke={palette.accent} strokeWidth={1.2} strokeLinejoin="round" />
+      <path d="M 14 79 q 3 -8 6 0 t 6 0 t 6 0 t 6 0 t 6 0" fill="none" stroke={palette.accent} strokeWidth={1.2} strokeLinejoin="round" />
     </g>
   )
 }
@@ -325,8 +325,8 @@ const TeslaCoil: FC<ArtProps> = ({ palette }) => {
           jag(top.x + 12, top.y + 2, top.x + 40, top.y + 10, [4, -5, 4]),
         ].map((d, i) => (
           <g key={i} className={`rpg-power-arc rpg-power-arc-${i}`}>
-            <path d={d} stroke={palette.glow} strokeWidth={3} opacity={0.5} />
-            <path d={d} stroke={TOKENS.paper} strokeWidth={1.2} />
+            <path d={d} stroke={palette.glow} strokeWidth={2.4} opacity={0.5} />
+            <path d={d} stroke={TOKENS.paper} strokeWidth={0.9} />
           </g>
         ))}
       </g>
@@ -385,7 +385,7 @@ const WindTurbine: FC<ArtProps> = ({ palette }) => {
       <g transform={`matrix(-16 8 0 -20 ${hub.x} ${hub.y})`}>
         <g className="rpg-power-rotor-w">
           {[0, 120, 240].map(a => (
-            <path key={a} transform={`rotate(${a})`} d="M -0.13 0.06 C -0.17 0.5 -0.1 0.95 -0.03 1.3 C 0.04 1.3 0.1 0.6 0.14 0.06 Z" fill={TOKENS.paper} {...plane} />
+            <path key={a} transform={`rotate(${a})`} d="M 0.13 0.06 C 0.17 0.5 0.1 0.95 0.03 1.3 C -0.04 1.3 -0.1 0.6 -0.14 0.06 Z" fill={TOKENS.paper} {...plane} />
           ))}
           <circle r={0.16} fill={palette.accent} {...plane} />
         </g>

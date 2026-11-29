@@ -147,8 +147,8 @@ const Companion: FC<CompanionProps> = ({ palette, mood }) => {
         <path d="M 42 61 L 78 61" stroke={tint(chip, 25)} strokeWidth={1.2} strokeLinecap="round" />
         <circle cx={44.5} cy={64.5} r={1.6} fill={TOKENS.metal} {...thin} />
         <g className="rpg-vlsi-bot-chest" fill="none" stroke={palette.glow} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-          {/* gate, insulated gap, the three channel segments, drain on top, source below, arrow into the channel */}
-          <path d="M 49 68 L 49 82 M 49 75 L 54 75" />
+          {/* gate plate with its lead to the left, an insulating gap, the three channel segments, drain on top, source below; the source arrow points into the channel (n-channel) */}
+          <path d="M 53.5 68 L 53.5 82 M 53.5 75 L 46.5 75" />
           <path d="M 56 68 L 56 71.5 M 56 73.5 L 56 76.5 M 56 78.5 L 56 82" />
           <path d="M 56 70 L 68 70 L 68 66 M 56 80 L 68 80 L 68 84" />
           <path d="M 60.5 80 L 57.2 78.2 M 60.5 80 L 57.2 81.8" strokeWidth={1.4} />
@@ -271,7 +271,7 @@ const WaferRack: FC<ArtProps> = ({ palette }) => {
   const glassC = mix(TOKENS.night, TOKENS.glass, 30)
   const wafer = (z: number, k: number) => (
     <g key={k}>
-      <IsoCylinder r={0.8} z={z} h={0.06} fill={TOKENS.metal} top={mix(TOKENS.metal, palette.glow, 22)} />
+      <IsoCylinder r={0.8} z={z} h={0.035} fill={TOKENS.metal} top={mix(TOKENS.metal, palette.glow, 22)} />
     </g>
   )
   const out = 4
@@ -391,14 +391,14 @@ const ProbeStation: FC<ArtProps> = ({ palette }) => {
       <IsoBox x={-1.0} y={0.2} z={0.45} w={0.45} d={0.5} h={0.4} fill={palette.secondary} />
       <IsoBox x={0.55} y={-0.82} z={0.45} w={0.5} d={0.4} h={0.4} fill={palette.secondary} />
       <g className="rpg-vlsi-needles">
+        <line x1={P(-0.78, 0.45, 0.85).x} y1={P(-0.78, 0.45, 0.85).y} x2={armA.x} y2={armA.y} stroke={INK} strokeWidth={3.4} strokeLinecap="round" />
+        <line x1={P(-0.78, 0.45, 0.85).x} y1={P(-0.78, 0.45, 0.85).y} x2={armA.x} y2={armA.y} stroke={palette.accent} strokeWidth={1.6} strokeLinecap="round" />
+        <line x1={P(0.78, -0.62, 0.85).x} y1={P(0.78, -0.62, 0.85).y} x2={armB.x} y2={armB.y} stroke={INK} strokeWidth={3.4} strokeLinecap="round" />
+        <line x1={P(0.78, -0.62, 0.85).x} y1={P(0.78, -0.62, 0.85).y} x2={armB.x} y2={armB.y} stroke={palette.accent} strokeWidth={1.6} strokeLinecap="round" />
         {needle(armA, tipA)}{needle(armB, tipB)}
         <circle className="rpg-vlsi-contact" cx={tipA.x} cy={tipA.y} r={2.4} fill={palette.glow} />
         <circle className="rpg-vlsi-contact" cx={tipB.x} cy={tipB.y} r={2.4} fill={palette.glow} />
       </g>
-      <line x1={P(-0.78, 0.45, 0.85).x} y1={P(-0.78, 0.45, 0.85).y} x2={armA.x} y2={armA.y} stroke={INK} strokeWidth={3.4} strokeLinecap="round" />
-      <line x1={P(-0.78, 0.45, 0.85).x} y1={P(-0.78, 0.45, 0.85).y} x2={armA.x} y2={armA.y} stroke={palette.accent} strokeWidth={1.6} strokeLinecap="round" />
-      <line x1={P(0.78, -0.62, 0.85).x} y1={P(0.78, -0.62, 0.85).y} x2={armB.x} y2={armB.y} stroke={INK} strokeWidth={3.4} strokeLinecap="round" />
-      <line x1={P(0.78, -0.62, 0.85).x} y1={P(0.78, -0.62, 0.85).y} x2={armB.x} y2={armB.y} stroke={palette.accent} strokeWidth={1.6} strokeLinecap="round" />
     </g>
   )
 }

@@ -182,7 +182,7 @@ const BandDiagram: FC<ArtProps> = ({ palette }) => {
       </g>
       <path d="M 22 40 H 94" stroke={TOKENS.ink} strokeWidth={1} strokeDasharray="3 2.4" fill="none" />
       <g fontSize={5.6} fill={TOKENS.ink}>
-        <text x={95.5} y={23.5}>Ec</text><text x={95.5} y={48}>Ev</text><text x={95.5} y={41.6}>E</text><text x={98.4} y={42.8} fontSize={4}>F</text>
+        <text x={95.5} y={37.4}>Ec</text><text x={95.5} y={59.4}>Ev</text><text x={14} y={42}>E</text><text x={18.6} y={43.2} fontSize={4}>F</text>
       </g>
       <path d="M 22 82 V 24 M 22 82 H 96" stroke={TOKENS.ink} strokeWidth={0.9} fill="none" />
       <circle className="rpg-device-carrier" cx={26} cy={20.5} r={2.6} fill={palette.glow} stroke={INK} strokeWidth={0.8} />
@@ -291,25 +291,35 @@ const Sem: FC<ArtProps> = ({ palette }) => {
 /** גביש סיליקון (Ingot) (floor): a single-crystal silicon boule on two cradles: shoulder and seed end at the back, the orientation flat along its side; a glint travels along it. */
 const Ingot: FC<ArtProps> = ({ palette }) => {
   const clip = useSvgId('ingot')
-  const z0 = 0.9, r = 0.56
-  const body = isoLyingCylinder('gx', 0.9, 0, z0, r, 1.55)
+  const z0 = 0.74, r = 0.36
+  const body = isoLyingCylinder('gx', 0.95, 0, z0, r, 1.6)
   const at = (gx: number, th: number) => P(gx, r * Math.cos(th), z0 + r * Math.sin(th))
-  const flat = pts(at(0.85, 0.3), at(-0.6, 0.3), at(-0.6, 0.78), at(0.85, 0.78))
-  const glint = pts(at(0.9, 1.0), at(0.62, 1.0), at(0.3, 0.1), at(0.58, 0.1))
+  const flat = pts(at(0.9, 0.3), at(-0.6, 0.3), at(-0.6, 0.78), at(0.9, 0.78))
+  const glint = pts(at(0.95, 1.0), at(0.7, 1.0), at(0.4, 0.1), at(0.65, 0.1))
+  /** A cone along gx between two rings (radii r0 at gx g0 and r1 at g1): the hull of both rings. */
+  const cone = (g0: number, r0: number, g1: number, r1: number, fill: string) => {
+    const ring = (g: number, rr: number) => Array.from({ length: 28 }, (_, i) => { const a = (i / 28) * 2 * Math.PI; return P(g, rr * Math.cos(a), z0 + rr * Math.sin(a)) })
+    const all = [...ring(g0, r0), ...ring(g1, r1)].sort((p, q) => p.x - q.x || p.y - q.y)
+    const cross = (o: typeof all[0], a: typeof all[0], b: typeof all[0]) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x)
+    const half = (list: typeof all) => { const h: typeof all = []; for (const q of list) { while (h.length >= 2 && cross(h[h.length - 2], h[h.length - 1], q) <= 0) h.pop(); h.push(q) } h.pop(); return h }
+    const hull = [...half(all), ...half([...all].reverse())]
+    return <g><polygon points={pts(...hull)} fill={fill} {...line} /><polygon points={pts(...ring(g0, r0))} fill={tint(fill, 22)} {...thin} /></g>
+  }
   return (
     <g className="rpg-device-ingot">
-      <FloorShadow r={1.4} />
-      {[0.45, -0.4].map(x => <IsoBox key={x} x={x} y={-0.66} w={0.28} d={1.32} h={0.38} fill={palette.secondary} />)}
-      <IsoLyingCylinder axis="gx" gx={-0.95} gy={0} z={z0} r={0.14} len={0.25} fill={shade(TOKENS.metal, 15)} />
-      <IsoLyingCylinder axis="gx" gx={-0.81} gy={0} z={z0} r={0.34} len={0.14} fill={shade(TOKENS.metal, 8)} />
-      <IsoLyingCylinder axis="gx" gx={-0.65} gy={0} z={z0} r={0.46} len={0.16} fill={TOKENS.metal} />
-      <IsoLyingCylinder axis="gx" gx={0.9} gy={0} z={z0} r={r} len={1.55} fill={TOKENS.metal} cap={tint(TOKENS.metal, 25)} />
+      <FloorShadow r={1.5} />
+      {[0.45, -0.4].map(x => <IsoBox key={x} x={x} y={-0.55} w={0.28} d={1.1} h={0.36} fill={palette.secondary} />)}
+      {/* the seed end: a thin neck, then the conical shoulder widening to the body */}
+      <IsoLyingCylinder axis="gx" gx={-1.05} gy={0} z={z0} r={0.09} len={0.2} fill={shade(TOKENS.metal, 15)} />
+      {cone(-1.05, 0.1, -0.65, r, shade(TOKENS.metal, 8))}
+      <IsoLyingCylinder axis="gx" gx={0.95} gy={0} z={z0} r={r} len={1.6} fill={TOKENS.metal} cap={tint(TOKENS.metal, 25)} />
       <polygon points={flat} fill={tint(TOKENS.metal, 38)} {...thin} />
       <defs><clipPath id={clip}><polygon points={body.body} /></clipPath></defs>
       <g clipPath={`url(#${clip})`}>
         <polygon className="rpg-device-glint" points={glint} fill={tint(palette.glow, 62)} opacity={0.85} />
       </g>
-      <polygon points={body.cap} fill="none" {...line} />
+      {/* the tapered tail: the body narrows to a blunt point */}
+      {cone(1.25, 0.1, 0.95, r, TOKENS.metal)}
     </g>
   )
 }

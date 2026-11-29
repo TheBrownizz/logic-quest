@@ -36,7 +36,7 @@
 .rpg-animate .rpg-power-arc-1 { animation-delay: -.6s; }
 .rpg-animate .rpg-power-arc-2 { animation-delay: -1.3s; }
 .rpg-animate .rpg-power-arc-3 { animation-delay: -1.9s; }
-@keyframes rpg-power-arc { 0% { opacity: 1; } 12% { opacity: 0; } 22% { opacity: .85; } 32% { opacity: 0; } }
+@keyframes rpg-power-arc { 0% { opacity: 1; } 14% { opacity: 0; } }
 
 /* generator: the rotor turns inside the stator */
 .rpg-power-rotor, .rpg-power-rotor-w { transform-box: view-box; transform-origin: 0 0; }
