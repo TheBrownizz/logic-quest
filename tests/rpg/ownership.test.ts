@@ -5,6 +5,7 @@ import { buyItem, canBuy, chooseClass, currentClass, equipItem, sellItem, unequi
 import { findItem, refundOf } from '../../src/rpg/catalog'
 import { shownEarned } from '../../src/rpg/derive'
 import { balance, ownership } from '../../src/rpg/ownership'
+import { emptyRpg } from '../../src/rpg/data'
 import type { RpgData } from '../../src/rpg/types'
 import { played } from './fixtures'
 
@@ -53,6 +54,34 @@ describe('ownership(events) (spec 5.9.1)', () => {
   it('balance = earned − spent + refunded', () => {
     const s = rich({ purchases: [ev(TEL, 1), ev(GLOBE, 2)], sales: [ev(GLOBE, 3)] })
     expect(balance(s)).toBe(shownEarned(s) - price(TEL) - price(GLOBE) + refundOf(findItem(GLOBE)!))
+  })
+})
+
+describe('prices are stored with each purchase (ruling R2)', () => {
+  it('spending and refunds use the stored price, not the catalog\'s current one', () => {
+    const o = ownership({ purchases: [{ itemId: TEL, at: 1, price: 999 }], sales: [ev(TEL, 2)] })
+    expect(o.spent).toBe(999)
+    expect(o.refunded).toBe(499)
+  })
+  it('the refund follows the price of the purchase being sold, after a re-purchase at another price', () => {
+    const o = ownership({ purchases: [{ itemId: TEL, at: 1, price: 100 }, { itemId: TEL, at: 3, price: 300 }], sales: [ev(TEL, 2), ev(TEL, 4)] })
+    expect(o.spent).toBe(400)
+    expect(o.refunded).toBe(50 + 150)
+  })
+  it('an old event without a price falls back to the catalog price', () => {
+    expect(ownership({ purchases: [ev(TEL, 1)], sales: [] }).spent).toBe(price(TEL))
+  })
+  it('a stored price does not make an unknown id chargeable', () => {
+    expect(ownership({ purchases: [{ itemId: 'gone.item', at: 1, price: 50 }], sales: [] }).spent).toBe(0)
+  })
+  it('buying records the price paid', () => {
+    const s = buyItem(rich(), TEL, 100)
+    expect(s.rpg.purchases).toEqual([{ itemId: TEL, at: 100, price: price(TEL) }])
+  })
+  it('normalisation keeps a valid price and drops a bad one (the catalog price then applies)', () => {
+    const s = parseSave({ ...rich(), rpg: { ...emptyRpg(), purchases: [{ itemId: TEL, at: 1, price: 250 }, { itemId: GLOBE, at: 2, price: -5 }, { itemId: DESK, at: 3, price: 'x' }] } })!
+    expect(s.rpg.purchases).toEqual([{ itemId: TEL, at: 1, price: 250 }, { itemId: GLOBE, at: 2 }, { itemId: DESK, at: 3 }])
+    expect(ownership(s.rpg).spent).toBe(250 + price(GLOBE) + price(DESK))
   })
 })
 

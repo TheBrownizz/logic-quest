@@ -1,6 +1,6 @@
 import { findItem } from './catalog'
 import { ownership } from './ownership'
-import { CLASS_IDS, SLOT_IDS, type ClassId, type Equipped, type RpgData, type RpgEvent, type SlotId } from './types'
+import { CLASS_IDS, SLOT_IDS, type ClassId, type Equipped, type PurchaseEvent, type RpgData, type RpgEvent, type SlotId } from './types'
 
 /** Normalisation of SaveData.rpg (spec 5.3): every stored value is checked, and the result is canonical. */
 
@@ -12,14 +12,24 @@ const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFi
 const isClass = (v: unknown): v is ClassId => typeof v === 'string' && (CLASS_IDS as readonly string[]).includes(v)
 
 /** Events united by (itemId, at), sorted by at then itemId. Unknown ids are kept (a newer app may know them); they never count. */
-export function unionEvents(...lists: RpgEvent[][]): RpgEvent[] {
-  const seen = new Map<string, RpgEvent>()
-  for (const e of lists.flat()) seen.set(`${e.at}\u0000${e.itemId}`, { itemId: e.itemId, at: e.at })
-  return [...seen.values()].sort((a, b) => a.at - b.at || (a.itemId < b.itemId ? -1 : a.itemId > b.itemId ? 1 : 0))
+export function unionEvents<E extends PurchaseEvent>(...lists: E[][]): E[] {
+  const seen = new Map<string, PurchaseEvent>()
+  for (const e of lists.flat()) {
+    const k = `${e.at}\u0000${e.itemId}`
+    const prev = seen.get(k)
+    // the same purchase seen twice: a stored price beats none, then the lower one (deterministic either way round)
+    const price = prev === undefined ? e.price : prev.price === undefined ? e.price : e.price === undefined ? prev.price : Math.min(prev.price, e.price)
+    seen.set(k, { itemId: e.itemId, at: e.at, ...(price !== undefined ? { price } : {}) })
+  }
+  return [...seen.values()].sort((a, b) => a.at - b.at || (a.itemId < b.itemId ? -1 : a.itemId > b.itemId ? 1 : 0)) as E[]
 }
 
-const events = (v: unknown): RpgEvent[] =>
-  Array.isArray(v) ? unionEvents(v.filter((e): e is RpgEvent => isObj(e) && typeof e.itemId === 'string' && finite(e.at))) : []
+/** Valid events only; a purchase keeps its price when it is a finite number ≥ 0 (otherwise the catalog price applies). */
+function events(v: unknown, withPrice: boolean): PurchaseEvent[] {
+  if (!Array.isArray(v)) return []
+  return unionEvents(v.filter((e): e is Record<string, unknown> & RpgEvent => isObj(e) && typeof e.itemId === 'string' && finite(e.at))
+    .map(e => ({ itemId: e.itemId, at: e.at, ...(withPrice && finite(e.price) && e.price >= 0 ? { price: e.price } : {}) })))
+}
 
 /** Each slot keeps only a catalog item of that slot that `owned` holds; anything else becomes null. */
 export function cleanEquipped(v: unknown, owned: Set<string>): Equipped {
@@ -47,7 +57,7 @@ const canonOrder = (r: RpgData): RpgData => Object.fromEntries(ORDER.filter(k =>
 /** A stored rpg value, checked: bad fields are dropped or reset, never the whole save. */
 export function normalizeRpg(v: unknown): RpgData {
   if (!isObj(v)) return emptyRpg()
-  const purchases = events(v.purchases), sales = events(v.sales)
+  const purchases = events(v.purchases, true), sales: RpgEvent[] = events(v.sales, false)
   const owned = ownership({ purchases, sales }).owned
   const r: RpgData = {
     purchases, sales,

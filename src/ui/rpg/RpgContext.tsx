@@ -35,6 +35,8 @@ export interface RpgState {
   spent: number
   refunded: number
   owned: Set<string>
+  /** What selling each owned item refunds: half the price paid for it. */
+  refund: (itemId: string) => number
   xpBreakdown: XpBreakdown
   coinBreakdown: CoinBreakdown
 }
@@ -72,7 +74,7 @@ export function deriveState(save: SaveData): RpgState {
   const cls = CLASSES[currentClass(save)]
   return {
     xp, level, levelStart: levelStartXp(level), nextLevel: xpFor(level + 1), rank: rankFor(level), cls, classChosen: save.rpg.classId !== undefined,
-    balance: balance(save), earned: shownEarned(save), spent: o.spent, refunded: o.refunded, owned: o.owned,
+    balance: balance(save), earned: shownEarned(save), spent: o.spent, refunded: o.refunded, owned: o.owned, refund: id => Math.floor((o.paid.get(id) ?? 0) / 2),
     xpBreakdown: deriveXp(save), coinBreakdown: deriveCoinsEarned(save),
   }
 }

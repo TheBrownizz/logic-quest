@@ -31,7 +31,7 @@ export function buyItem(s: SaveData, itemId: string, now: number): SaveData {
   if (!canBuy(s, itemId).ok) return s
   const item = findItem(itemId)!
   const at = nextAt(s.rpg, now)
-  const rpg: RpgData = { ...s.rpg, purchases: [...s.rpg.purchases, { itemId, at }] }
+  const rpg: RpgData = { ...s.rpg, purchases: [...s.rpg.purchases, { itemId, at, price: item.price }] }
   if (s.rpg.equipped[item.slot] === null) { rpg.equipped = { ...s.rpg.equipped, [item.slot]: itemId }; rpg.equippedAt = at }
   return { ...s, rpg }
 }

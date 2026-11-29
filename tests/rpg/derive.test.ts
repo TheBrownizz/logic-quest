@@ -92,11 +92,18 @@ describe('calibration against the real content (spec 5.1, 5.2)', () => {
     expect(STAGES).toHaveLength(8)
     expect(PERFECT_RUN).toBe(4000)
   })
-  it('everything with all stars (perfect runs, a perfect exam) reaches level 25–30', () => {
+  it('everything with all stars (perfect runs, a perfect exam) reaches level 25–30, about 27', () => {
     for (const knowledge of [0, 0.5, 1]) {
       const lvl = shownLevel(played({ stars: true, run: PERFECT_RUN, knowledge, exams: [80, 92, 100, 100, 100] }))
-      expect(lvl).toBeGreaterThanOrEqual(25)
-      expect(lvl).toBeLessThanOrEqual(30)
+      expect(lvl).toBeGreaterThanOrEqual(26)
+      expect(lvl).toBeLessThanOrEqual(28)
+    }
+  })
+  it('runs carry at most a quarter of the all-stars XP: XP reflects learning (ruling R1)', () => {
+    for (const knowledge of [0, 1]) {
+      const x = deriveXp(played({ stars: true, run: PERFECT_RUN, knowledge, exams: [80, 92, 100, 100, 100] }))
+      expect(x.runs / x.total).toBeLessThanOrEqual(0.25)
+      expect((x.rooms + x.stars + x.lessons) / x.total).toBeGreaterThanOrEqual(0.65)
     }
   })
   it('everything with no stars (fair runs, a pass) reaches level 15–20', () => {

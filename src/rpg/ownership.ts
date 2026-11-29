@@ -1,7 +1,7 @@
 import type { SaveData } from '../game/progress'
 import { findItem, refundOf } from './catalog'
 import { shownEarned } from './derive'
-import type { RpgData, RpgEvent } from './types'
+import type { PurchaseEvent, RpgData, RpgEvent } from './types'
 
 export interface Ownership {
   /** Items owned after each item's last event. Only catalog ids. */
@@ -10,10 +10,12 @@ export interface Ownership {
   spent: number
   /** Coins refunded by sales that took effect. */
   refunded: number
+  /** For each owned item, the price paid for it (a sale refunds half of this). */
+  paid: Map<string, number>
 }
 
 /** The one order of events: by time, a purchase before a sale at the same moment, then by id. */
-export function eventOrder(purchases: RpgEvent[], sales: RpgEvent[]): { kind: 'buy' | 'sell'; e: RpgEvent }[] {
+export function eventOrder(purchases: PurchaseEvent[], sales: RpgEvent[]): { kind: 'buy' | 'sell'; e: PurchaseEvent }[] {
   const all = [...purchases.map(e => ({ kind: 'buy' as const, e })), ...sales.map(e => ({ kind: 'sell' as const, e }))]
   return all.sort((a, b) => a.e.at - b.e.at || (a.kind === b.kind ? 0 : a.kind === 'buy' ? -1 : 1) || (a.e.itemId < b.e.itemId ? -1 : a.e.itemId > b.e.itemId ? 1 : 0))
 }
@@ -24,15 +26,16 @@ export function eventOrder(purchases: RpgEvent[], sales: RpgEvent[]): { kind: 'b
  * half; selling one not owned is ignored. An id missing from the catalog is never owned or charged.
  */
 export function ownership(rpg: Pick<RpgData, 'purchases' | 'sales'>): Ownership {
-  const owned = new Set<string>()
+  // item id → the price paid for the copy owned now (the stored price, or the catalog's for an old event)
+  const paid = new Map<string, number>()
   let spent = 0, refunded = 0
   for (const { kind, e } of eventOrder(rpg.purchases, rpg.sales)) {
     const item = findItem(e.itemId)
     if (!item) continue
-    if (kind === 'buy' && !owned.has(item.id)) { owned.add(item.id); spent += item.price }
-    else if (kind === 'sell' && owned.has(item.id)) { owned.delete(item.id); refunded += refundOf(item) }
+    if (kind === 'buy' && !paid.has(item.id)) { const p = e.price ?? item.price; paid.set(item.id, p); spent += p }
+    else if (kind === 'sell' && paid.has(item.id)) { refunded += refundOf({ price: paid.get(item.id)! }); paid.delete(item.id) }
   }
-  return { owned, spent, refunded }
+  return { owned: new Set(paid.keys()), spent, refunded, paid }
 }
 
 /** Coins to spend: earned (shown, never down) − spent + refunded. May be negative (spec 5.9.2). */

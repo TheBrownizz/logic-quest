@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { CLASSES, findItem, refundOf, usableBy } from '../../rpg/catalog'
+import { CLASSES, findItem, usableBy } from '../../rpg/catalog'
 import { rankTitle } from '../../rpg/derive'
 import type { ClassId, ItemDef } from '../../rpg/types'
 import { useReducedMotion } from '../lessons/useReducedMotion'
@@ -33,7 +33,7 @@ export function ProfileScreen() {
         <span className="row">
           {canEquip && !on && <button className="btn" onClick={() => equip(i.id)} aria-label={`הצבה: ${i.name}`}>הצבה</button>}
           {canEquip && on && <button className="btn ghost" onClick={() => unequip(i.slot)} aria-label={`הורדה: ${i.name}`}>הורדה</button>}
-          <button className="btn ghost danger" onClick={() => sell(i.id)} aria-label={`מכירה: ${i.name}, ${refundOf(i)} מטבעות בחזרה`}>מכירה <span className="mono">+{refundOf(i)}</span></button>
+          <button className="btn ghost danger" onClick={() => sell(i.id)} aria-label={`מכירה: ${i.name}, ${s.refund(i.id)} מטבעות בחזרה`}>מכירה <span className="mono">+{s.refund(i.id)}</span></button>
         </span>
       </li>
     )

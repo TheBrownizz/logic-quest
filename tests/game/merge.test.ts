@@ -56,8 +56,8 @@ const owns = (...ids: string[]) => ids.map((itemId, i) => ({ itemId, at: i + 1 }
 const RPG_FIXTURES: Record<keyof RpgData, RpgFixture> = {
   classId: { local: { classId: 'rf', classAt: 5 }, remote: { classId: 'dsp', classAt: 9 }, check: m => expect(m.classId).toBe('dsp') },
   classAt: { local: { classId: 'rf', classAt: 5 }, remote: { classId: 'dsp', classAt: 9 }, check: m => expect(m.classAt).toBe(9) },
-  purchases: { local: { purchases: [{ itemId: 'shared.desk', at: 1 }, { itemId: 'shared.rug', at: 3 }] }, remote: { purchases: [{ itemId: 'shared.desk', at: 1 }, { itemId: 'shared.desk', at: 2 }] },
-    check: m => expect(m.purchases).toEqual([{ itemId: 'shared.desk', at: 1 }, { itemId: 'shared.desk', at: 2 }, { itemId: 'shared.rug', at: 3 }]) },
+  purchases: { local: { purchases: [{ itemId: 'shared.desk', at: 1, price: 80 }, { itemId: 'shared.rug', at: 3, price: 35 }] }, remote: { purchases: [{ itemId: 'shared.desk', at: 1, price: 80 }, { itemId: 'shared.desk', at: 2 }] },
+    check: m => expect(m.purchases).toEqual([{ itemId: 'shared.desk', at: 1, price: 80 }, { itemId: 'shared.desk', at: 2 }, { itemId: 'shared.rug', at: 3, price: 35 }]) },
   sales: { local: { purchases: owns('shared.desk'), sales: [{ itemId: 'shared.desk', at: 7 }] }, remote: { purchases: owns('shared.desk'), sales: [{ itemId: 'shared.desk', at: 8 }] },
     check: m => expect(m.sales).toEqual([{ itemId: 'shared.desk', at: 7 }, { itemId: 'shared.desk', at: 8 }]) },
   equipped: { local: { purchases: owns('shared.desk', 'shared.rug'), equipped: { ...emptyRpg().equipped, desk: 'shared.desk' }, equippedAt: 4 },
@@ -86,6 +86,12 @@ describe('every SaveData.rpg field has an executable rule (typed per-field fixtu
   it('rpg: a class chosen at the same moment resolves the same either way round', () => {
     const l = mk({ rpg: { ...emptyRpg(), classId: 'rf', classAt: 5 } }), r = mk({ rpg: { ...emptyRpg(), classId: 'dsp', classAt: 5 } })
     expect(mergeSaves(l, r).rpg).toEqual(mergeSaves(r, l).rpg)
+  })
+  it('rpg: the same purchase stored with two prices resolves the same either way round (the stored one, then the lower)', () => {
+    const l = mk({ rpg: { ...emptyRpg(), purchases: [{ itemId: 'shared.desk', at: 1, price: 70 }, { itemId: 'shared.rug', at: 2 }] } })
+    const r = mk({ rpg: { ...emptyRpg(), purchases: [{ itemId: 'shared.desk', at: 1, price: 90 }, { itemId: 'shared.rug', at: 2, price: 40 }] } })
+    expect(mergeSaves(l, r).rpg.purchases).toEqual([{ itemId: 'shared.desk', at: 1, price: 70 }, { itemId: 'shared.rug', at: 2, price: 40 }])
+    expect(mergeSaves(r, l).rpg.purchases).toEqual(mergeSaves(l, r).rpg.purchases)
   })
   it('rpg: an equipped item the merged events no longer own becomes null', () => {
     const l = mk({ rpg: { ...emptyRpg(), purchases: owns('shared.desk'), equipped: { ...emptyRpg().equipped, desk: 'shared.desk' }, equippedAt: 9 } })
@@ -238,7 +244,7 @@ function randSave(r: () => number): SaveData {
   s.exams.attempts = Array.from({ length: Math.floor(r() * 4) }, () => att(Math.floor(r() * 10), Math.floor(r() * 25)))
   s.knowledge = [...new Set(s.knowledge)]
   const items = ['shared.desk', 'shared.rug', 'theorist.globe', 'theorist.telescope', 'rf.dish', 'gone.item']
-  const evs = () => Array.from({ length: Math.floor(r() * 4) }, () => ({ itemId: items[Math.floor(r() * items.length)], at: Math.floor(r() * 8) }))
+  const evs = () => Array.from({ length: Math.floor(r() * 4) }, () => ({ itemId: items[Math.floor(r() * items.length)], at: Math.floor(r() * 8), ...(r() < 0.5 ? { price: 10 + Math.floor(r() * 3) * 50 } : {}) }))
   const slots = ['desk', 'rug', 'sig4', 'sig6', 'sig3'] as const
   s.rpg = {
     ...emptyRpg(), purchases: evs(), sales: evs(),
@@ -268,7 +274,7 @@ function assertNoLoss(m: SaveData, x: SaveData) {
   for (const id of Object.keys(x.drafts)) expect(m.drafts[id]).toBeDefined()
   for (const id of Object.keys(x.helped)) expect(m.helped[id]).toBe(true)
   for (const a of x.exams.attempts) expect(m.exams.attempts.some(b => b.at === a.at)).toBe(true) // < 20 attempts here
-  for (const e of x.rpg.purchases) expect(m.rpg.purchases).toContainEqual(e)
+  for (const e of x.rpg.purchases) expect(m.rpg.purchases.some(f => f.itemId === e.itemId && f.at === e.at)).toBe(true)
   for (const e of x.rpg.sales) expect(m.rpg.sales).toContainEqual(e)
   expect(m.rpg.xpFloor).toBeGreaterThanOrEqual(x.rpg.xpFloor)
   expect(m.rpg.earnedFloor).toBeGreaterThanOrEqual(x.rpg.earnedFloor)

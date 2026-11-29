@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { findItem, itemsForClass, refundOf } from '../../rpg/catalog'
+import { findItem, itemsForClass } from '../../rpg/catalog'
 import type { ItemDef, SlotId } from '../../rpg/types'
 import { useDialog } from '../account/useDialog'
 import { Coin } from './HeaderBar'
@@ -38,7 +38,7 @@ export function ShopDrawer({ slot, onSlot, onClose }: { slot: SlotId | null; onS
             )}
             {owned && !equipped && <button className="btn" onClick={() => { equip(i.id); setMsg(`הוצב: ${i.name}`) }} aria-label={`הצבה: ${i.name}`}>הצבה</button>}
             {equipped && <button className="btn ghost" onClick={() => { unequip(i.slot); setMsg(`הורד: ${i.name}`) }} aria-label={`הורדה: ${i.name}`}>הורדה</button>}
-            {owned && <button className="btn ghost danger" onClick={() => { sell(i.id); setMsg(`נמכר: ${i.name} (+${refundOf(i)})`) }} aria-label={`מכירה: ${i.name}, ${refundOf(i)} מטבעות בחזרה`}>מכירה <span className="mono">+{refundOf(i)}</span></button>}
+            {owned && <button className="btn ghost danger" onClick={() => { sell(i.id); setMsg(`נמכר: ${i.name} (+${state.refund(i.id)})`) }} aria-label={`מכירה: ${i.name}, ${state.refund(i.id)} מטבעות בחזרה`}>מכירה <span className="mono">+{state.refund(i.id)}</span></button>}
           </div>
         </div>
       </li>

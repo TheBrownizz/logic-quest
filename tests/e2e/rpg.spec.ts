@@ -15,15 +15,15 @@ const shot = async (page: Page, name: string, clip?: { x: number; y: number; wid
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/task-1-${name}.png`, clip, fullPage: !clip && name.startsWith('profile') })
 }
 
-/** Every lesson done (1150 XP) and a run best that leaves the player 20 XP short of level 6 (1470). */
-function nearLevel6(): SaveData {
+/** Every lesson done (1840 XP) and run bests (403 XP) that leave the player at level 7, 20 XP short of level 8 (2263). */
+function nearLevel8(): SaveData {
   const s = withLessonsDone(emptySave())
-  return { ...s, bestRun: { 'sw-1-numbers': 1200 }, rpg: { ...emptyRpg(), seenLevel: 5 } }
+  return { ...s, bestRun: { 'sw-1-numbers': 4000, 'sw-2-arith': 30 }, rpg: { ...emptyRpg(), seenLevel: 7 } }
 }
 
 /** The whole theorist tower bought and equipped. */
 function fullTower(): SaveData {
-  const n = nearLevel6()
+  const n = nearLevel8()
   const rooms = Object.fromEntries(switchingWorld.stages.flatMap(st => st.rooms).map(r => [r.id, { solved: true, optimal: true, noHints: true }]))
   const s = { ...n, rooms, bestRun: { 'sw-1-numbers': 4000, 'sw-2-arith': 4000, 'sw-3-boolean': 4000, 'sw-4-minimize': 4000, 'sw-5-blocks': 3000, 'sw-6-latches': 2400 } }
   const items = itemsForClass('theorist')
@@ -42,7 +42,7 @@ const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.
 
 test('pick a class → solve → level up → buy → equip → sell → switch class', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 860 })
-  await seed(page, nearLevel6())
+  await seed(page, nearLevel8())
   await page.goto('/#/')
   // the picker opens on the first visit to the map
   const picker = page.getByTestId('class-picker')
@@ -52,21 +52,21 @@ test('pick a class → solve → level up → buy → equip → sell → switch 
   await picker.getByRole('button', { name: /חוקר תאורטי/ }).click()
   await expect(picker).toHaveCount(0)
   expect((await readSave(page)).rpg.classId).toBe('theorist')
-  await expect(page.getByTestId('rpg-level')).toHaveText('5')
+  await expect(page.getByTestId('rpg-level')).toHaveText('7')
   await shot(page, 'header', { x: 0, y: 0, width: 1280, height: 64 })
 
   // a solve: a toast with the XP and coins, and the level-up dialog
   await solveFirstRoom(page)
-  await expect(page.getByTestId('rpg-toast')).toContainText('+50')
+  await expect(page.getByTestId('rpg-toast')).toContainText('+140') // 50 for the room, 2 × 45 for its stars
   const lu = page.getByTestId('levelup')
   await expect(lu).toBeVisible()
-  await expect(lu).toContainText('6')
-  await expect(lu).toContainText('+30')
+  await expect(lu).toContainText('8')
+  await expect(lu).toContainText('+40')
   await page.waitForTimeout(400)
   await shot(page, 'levelup')
   await page.keyboard.press('Escape')
   await expect(lu).toHaveCount(0)
-  await expect(page.getByTestId('rpg-level')).toHaveText('6')
+  await expect(page.getByTestId('rpg-level')).toHaveText('8')
 
   // buy, equip, sell in the shop
   await page.goto('/#/tower')
@@ -176,7 +176,7 @@ test('a new player sees no welcome; skipping the picker is remembered on this de
 for (const width of [1280, 400]) {
   test(`the theorist tower at ${width}px, empty and fully equipped: no overflow, the shop works (Review Focus 4)`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 400 ? 860 : 900 })
-    await seed(page, { ...nearLevel6(), rpg: { ...nearLevel6().rpg, classId: 'theorist', classAt: 1 } })
+    await seed(page, { ...nearLevel8(), rpg: { ...nearLevel8().rpg, classId: 'theorist', classAt: 1 } })
     await page.goto('/#/tower')
     await expect(page.locator('svg.rpg-tower')).toBeVisible()
     expect(await noOverflow(page)).toBe(true)
@@ -237,7 +237,7 @@ test('reduced motion: the tower is still', async ({ page }) => {
 })
 
 test('a saved item id missing from the catalog: no crash, not shown, not charged (Review Focus 5)', async ({ page }) => {
-  const s = nearLevel6()
+  const s = nearLevel8()
   await seed(page, { ...s, rpg: { ...s.rpg, classId: 'theorist', purchases: [{ itemId: 'theorist.removed', at: 3 }], equipped: { ...s.rpg.equipped, sig1: 'theorist.removed' } } })
   await page.goto('/#/tower')
   await expect(page.locator('svg.rpg-tower')).toBeVisible()

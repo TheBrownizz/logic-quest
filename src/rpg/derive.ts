@@ -10,11 +10,11 @@ import type { ClassDef } from './types'
 
 /** XP per achievement (spec 5.1). */
 export const XP = {
-  room: 30,
+  room: 50,
   /** each extra star of a solved room: `optimal`, `noHints` */
-  star: 10,
+  star: 45,
   /** a lesson done, by its end or by the skip quiz */
-  lesson: 50,
+  lesson: 80,
   /** a knowledge card in the collection */
   knowledge: 5,
   /** each mock-exam attempt with at least EXAM_PASS, up to EXAM_PASS_MAX attempts */
@@ -25,11 +25,11 @@ export const XP = {
 export const EXAM_PASS = 60
 export const EXAM_PASS_MAX = 5
 /**
- * A stage's best run is worth ⌊bestRun / RUN_XP_DIVISOR⌋ XP. Calibrated on run.ts (a perfect run of 10 cards
- * scores 4000, so up to 1000 XP a stage): with the fixed table above, the level targets of spec 5.1 (all stars
- * 25–30, no stars 15–20) need the runs to carry most of the difference; /20 would end a perfect game at level 16.
+ * A stage's best run is worth ⌊bestRun / RUN_XP_DIVISOR⌋ XP: up to 400 a stage (a perfect run of run.ts scores
+ * 4000). Ruling R1: XP reflects learning, so runs stay under a quarter of an all-stars game (about 22%); rooms,
+ * stars and lessons carry the level targets (all stars about 27, no stars 16–18). See tests/rpg/derive.test.ts.
  */
-export const RUN_XP_DIVISOR = 4
+export const RUN_XP_DIVISOR = 10
 
 /** Coins per achievement (spec 5.2). */
 export const COIN = {

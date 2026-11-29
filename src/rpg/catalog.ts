@@ -150,7 +150,7 @@ export const usableBy = (item: ItemDef, classId: ClassId): boolean => item.class
 export const slotOf = (id: string): SlotId | undefined => findItem(id)?.slot
 
 /** Selling refunds half the price, rounded down (spec 5.2). */
-export const refundOf = (item: ItemDef): number => Math.floor(item.price / 2)
+export const refundOf = (item: Pick<ItemDef, 'price'>): number => Math.floor(item.price / 2)
 
 /** The price of the whole tower of a class (its signature items and the shared furniture). */
 export const towerPrice = (classId: ClassId): number => itemsForClass(classId).reduce((s, i) => s + i.price, 0)

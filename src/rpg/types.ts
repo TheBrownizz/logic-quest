@@ -94,6 +94,11 @@ export interface ClassArt {
 
 /** A purchase or a sale (spec 5.3). `at` is ms since epoch; (itemId, at) identifies the event across devices. */
 export interface RpgEvent { itemId: string; at: number }
+/**
+ * A purchase, with the price paid (ruling R2), so a later catalog price change does not rewrite what was spent
+ * or what a sale refunds. Events saved before prices were stored have none: the catalog price applies.
+ */
+export interface PurchaseEvent extends RpgEvent { price?: number }
 
 export type Equipped = Record<SlotId, string | null>
 
@@ -101,7 +106,7 @@ export type Equipped = Record<SlotId, string | null>
 export interface RpgData {
   classId?: ClassId
   classAt?: number
-  purchases: RpgEvent[]
+  purchases: PurchaseEvent[]
   sales: RpgEvent[]
   equipped: Equipped
   equippedAt?: number
