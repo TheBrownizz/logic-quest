@@ -221,7 +221,7 @@ const BodePlot: FC<ArtProps> = ({ palette }) => {
         <text x={13} y={my0 + 5}>dB</text>
         <text x={13} y={py0 + 5}>∠°</text>
         <text x={x1 - 9} y={py1 + 5.2}>log ω</text>
-        <text x={xc - 5} y={my0 - 1.4}>ωc</text>
+        <text x={xc + 1.2} y={my0 + 5}>ωc</text>
       </g>
       {/* the sweep cursor */}
       <g className="rpg-control-sweep">
@@ -386,7 +386,7 @@ const Drone: FC<ArtProps> = ({ palette }) => {
             <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={shade(palette.primary, 5)} strokeWidth={2.6} strokeLinecap="round" />
             <IsoCylinder gx={gx} gy={gy} z={zb} r={0.2} h={0.22} fill={shade(palette.primary, 35)} top={tint(palette.primary, 10)} />
             <circle cx={P(gx, gy, zb + 0.02).x} cy={P(gx, gy, zb).y + 3} r={1.5} fill={front ? palette.glow : palette.accent} />
-            {prop(gx, gy, i, front)}
+            {prop(gx, gy, i, gx !== 0)}
           </g>
         )
       })}

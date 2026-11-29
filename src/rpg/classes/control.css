@@ -38,7 +38,7 @@
 /* pendulum: the cart drives along the rail (gx: 2 right, 1 down on screen) and the pole leans toward its acceleration, i.e. against its displacement */
 .rpg-animate .rpg-control-cart { animation: rpg-control-cart 7s ease-in-out infinite; }
 .rpg-animate .rpg-control-pole { animation: rpg-control-lean 7s ease-in-out infinite; }
-@keyframes rpg-control-cart { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(14px, 7px); } 75% { transform: translate(-14px, -7px); } }
+@keyframes rpg-control-cart { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(13px, 6.5px); } 75% { transform: translate(-13px, -6.5px); } }
 @keyframes rpg-control-lean { 0%, 100% { transform: rotate(0deg); } 25% { transform: rotate(-5deg); } 75% { transform: rotate(5deg); } }
 
 /* drone: the propellers spin in the horizontal plane */
