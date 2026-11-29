@@ -13,3 +13,79 @@
     --rpg-embedded-glow: #0b8f4a;
   }
 }
+
+/* background: a signal pulse runs along a trace of the wall's PCB */
+.rpg-embedded-pulse { stroke-dasharray: 14 86; stroke-dashoffset: 0; opacity: 0; }
+.rpg-animate .rpg-embedded-pulse { opacity: 1; animation: rpg-embedded-pulse 4.2s linear infinite; }
+@keyframes rpg-embedded-pulse { from { stroke-dashoffset: 14; } to { stroke-dashoffset: -86; } }
+
+/* pinout poster: a lit pad walks the pins 1 to 8, counter-clockwise from the notch */
+.rpg-animate .rpg-embedded-pinlit { animation: rpg-embedded-pinlit 8s step-end infinite; }
+@keyframes rpg-embedded-pinlit { 0% { opacity: .85; } 12.5%, 100% { opacity: 0; } }
+
+/* logic analyzer: the capture sweeps in from the left, a cursor on its edge */
+.rpg-animate .rpg-embedded-la-cover { animation: rpg-embedded-la-cover 7s linear infinite; transform-box: fill-box; transform-origin: 100% 50%; }
+@keyframes rpg-embedded-la-cover {
+  0% { opacity: 1; transform: scaleX(1); }
+  62% { opacity: 1; transform: scaleX(0); }
+  63%, 100% { opacity: 0; transform: scaleX(0); }
+}
+.rpg-animate .rpg-embedded-la-cursor { animation: rpg-embedded-la-cursor 7s linear infinite; }
+@keyframes rpg-embedded-la-cursor {
+  0% { opacity: 1; transform: translateX(0); }
+  62% { opacity: 1; transform: translateX(68px); }
+  63%, 100% { opacity: 0; transform: translateX(68px); }
+}
+
+/* oscilloscope: the beam draws the trace across the screen, holds, and sweeps again */
+.rpg-embedded-trace { stroke-dasharray: 100; stroke-dashoffset: 0; }
+.rpg-animate .rpg-embedded-trace { animation: rpg-embedded-trace 3s linear infinite; }
+@keyframes rpg-embedded-trace {
+  0% { stroke-dashoffset: 100; opacity: 1; }
+  60% { stroke-dashoffset: 0; opacity: 1; }
+  88% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+
+/* solder station: flux fumes rise from the hot tip */
+.rpg-animate .rpg-embedded-fume path { animation: rpg-embedded-fume 3.2s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+.rpg-animate .rpg-embedded-fume path + path { animation-delay: -1.6s; }
+@keyframes rpg-embedded-fume {
+  0% { opacity: 0; transform: translateY(3px) scaleY(.7); }
+  35% { opacity: .9; }
+  100% { opacity: 0; transform: translateY(-7px) scaleY(1.15); }
+}
+
+/* dev board: the four LEDs count in binary; LED k flips every 2^k half-seconds */
+.rpg-animate .rpg-embedded-led-0 { animation: rpg-embedded-bit 1s step-end infinite; }
+.rpg-animate .rpg-embedded-led-1 { animation: rpg-embedded-bit 2s step-end infinite; }
+.rpg-animate .rpg-embedded-led-2 { animation: rpg-embedded-bit 4s step-end infinite; }
+.rpg-animate .rpg-embedded-led-3 { animation: rpg-embedded-bit 8s step-end infinite; }
+@keyframes rpg-embedded-bit { 0% { opacity: .15; } 50%, 100% { opacity: 1; } }
+
+/* 3D printer: the part grows layer by layer from the bed and the gantry climbs with it */
+.rpg-animate .rpg-embedded-grow { animation: rpg-embedded-grow 9s linear infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes rpg-embedded-grow { 0% { transform: scaleY(.02); } 82%, 100% { transform: scaleY(1); } }
+.rpg-animate .rpg-embedded-gantry { animation: rpg-embedded-gantry 9s linear infinite; }
+@keyframes rpg-embedded-gantry { 0% { transform: translateY(22px); } 82%, 100% { transform: translateY(0); } }
+
+/* the cat: idle blinks and swishes its tail; react twitches the ears and tilts; celebrate hops with sparks */
+.rpg-embedded-cat-lids ellipse { transform: scaleY(0); transform-box: fill-box; transform-origin: 50% 0%; }
+.rpg-embedded-cat-sparks { opacity: 0; }
+.rpg-embedded-cat-head, .rpg-embedded-cat-hop, .rpg-embedded-cat-tail, .rpg-embedded-cat-ear { transform-box: fill-box; }
+.rpg-animate .rpg-embedded-cat-lids ellipse { animation: rpg-embedded-blink 5.5s infinite; }
+@keyframes rpg-embedded-blink { 0%, 90%, 100% { transform: scaleY(0); } 93% { transform: scaleY(1); } }
+.rpg-animate .rpg-embedded-cat-tail { animation: rpg-embedded-swish 3.6s ease-in-out infinite; transform-origin: 0% 95%; }
+@keyframes rpg-embedded-swish { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(7deg); } }
+.rpg-animate .is-react .rpg-embedded-cat-head { animation: rpg-embedded-tilt 1.2s ease-in-out; transform-origin: 50% 90%; }
+@keyframes rpg-embedded-tilt { 0%, 100% { transform: rotate(0deg); } 30% { transform: rotate(-12deg); } 65% { transform: rotate(9deg); } }
+.rpg-animate .is-react .rpg-embedded-cat-ear { animation: rpg-embedded-twitch .3s ease-in-out 3; transform-origin: 50% 100%; }
+@keyframes rpg-embedded-twitch { 50% { transform: scaleY(.7) rotate(-10deg); } }
+.rpg-animate .is-react .rpg-embedded-cat-hop { animation: rpg-embedded-hop .6s ease-out 2; }
+@keyframes rpg-embedded-hop { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-6px); } }
+.rpg-animate .is-celebrate .rpg-embedded-cat-hop { animation: rpg-embedded-hop .7s ease-out infinite; }
+.rpg-animate .is-celebrate .rpg-embedded-cat-tail { animation-duration: .5s; }
+.is-celebrate .rpg-embedded-cat-sparks { opacity: 1; }
+.rpg-animate .is-celebrate .rpg-embedded-cat-sparks path { animation: rpg-embedded-spark .8s ease-in-out infinite; }
+.rpg-animate .is-celebrate .rpg-embedded-cat-sparks path:nth-child(2n) { animation-delay: -.4s; }
+@keyframes rpg-embedded-spark { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
