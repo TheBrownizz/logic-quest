@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Hint, Room } from '../../content/types'
 import type { RoomResult, SaveData } from '../../game/progress'
-import { stars } from '../../game/rules'
 import { useSave } from '../save'
 import { Prose } from '../Prose'
-import { Stars } from '../Stars'
+import { SolveStars } from './SolveCelebration'
 import { mergeResult } from './labLogic'
 
 /**
@@ -124,13 +123,13 @@ export const canReveal = (host: PuzzleHost, wrong: number) => !host.exam && wron
 export const revealNote = (host: PuzzleHost) => (host.stars ? <span className="muted"> · מוותר על כוכב</span> : null)
 
 /** Shared "solved" panel for rooms that have no per-room extras. */
-/** Stars are shown only for a saved result (rooms). */
+/** Stars are shown only for a saved result (rooms), with the solve celebration. */
 export function SolvedVerdict({ result, children }: { result?: RoomResult; children?: ReactNode }) {
   return (
     <div className="verdict good" role="status">
       <div className="verdict-head">
         <strong className="verdict-title">נכון!</strong>
-        {result && <Stars n={stars(result)} testId="result-stars" />}
+        {result && <SolveStars result={result} />}
       </div>
       {children}
     </div>

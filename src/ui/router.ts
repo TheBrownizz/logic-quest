@@ -75,3 +75,38 @@ export function useRoute(): Route {
   }, [])
   return route
 }
+
+/**
+ * Which screen a route shows, for page transitions: a lesson's step is part of its lesson's screen (the
+ * lesson animates its own steps), so moving between steps is not a screen change.
+ */
+export function routeKey(r: Route): string {
+  switch (r.name) {
+    case 'world': return `world/${r.worldId}`
+    case 'stage': return `stage/${r.worldId}/${r.stageId}`
+    case 'room': return `room/${r.roomId}`
+    case 'run': return `run/${r.stageId}`
+    case 'lesson': return `lesson/${r.lessonId}`
+    case 'exam': return `exam/${r.mode}`
+    default: return r.name
+  }
+}
+
+/** How deep a screen is: the map, then a world's pages, then a stage, then what is played in a stage. */
+export function routeDepth(r: Route): number {
+  switch (r.name) {
+    case 'map': return 0
+    case 'stage': case 'exam': return 2
+    case 'room': case 'run': case 'lesson': return 3
+    default: return 1
+  }
+}
+
+/**
+ * The direction of a navigation for the page transition: 0 when the screen stays (same routeKey), -1 when
+ * going up (back toward the map), otherwise 1 (deeper, or across to a sibling such as the next room).
+ */
+export function navDirection(from: Route, to: Route): 1 | -1 | 0 {
+  if (routeKey(from) === routeKey(to)) return 0
+  return routeDepth(to) < routeDepth(from) ? -1 : 1
+}

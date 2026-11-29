@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import type { LabPuzzle } from '../../content/types'
 import type { RoomResult } from '../../game/progress'
-import { stars } from '../../game/rules'
 import { checkCover, groupToTerm, kmapLayout, type Group } from '../../logic/kmap'
 import { formatSOP } from '../../logic/qm'
-import { Stars } from '../Stars'
 import { ExamSaveNote, HostHints, RestartButton, useExamGrade, type PuzzleHost } from './roomParts'
 import { dragSelection } from './labLogic'
+import { SolveStars } from './SolveCelebration'
 
 type KMapPz = Extract<LabPuzzle, { type: 'kmap' }>
 type Sel = { rows: number[]; cols: number[] }
@@ -233,7 +232,7 @@ export function KMapPuzzle({ host, puzzle, names: varNames, onSolved }: { host: 
             <div className="verdict good" role="status">
               <div className="verdict-head">
                 <strong className="verdict-title">{verdict.minimal ? 'נכון!' : 'נכון – אבל אפשר עם פחות ליטרלים'}</strong>
-                {verdict.result && <Stars n={stars(verdict.result)} testId="result-stars" />}
+                {verdict.result && <SolveStars result={verdict.result} />}
               </div>
               <p className="mono-num" dir="ltr">f = {expression}</p>
               {!verdict.minimal && <p>נסו לאחד קבוצות לגדולות יותר, גם דרך קצוות המפה{host.stars ? ', כדי לקבל כוכב אופטימום' : ''}.</p>}

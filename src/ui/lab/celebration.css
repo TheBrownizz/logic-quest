@@ -1,0 +1,12 @@
+/* The room-solved celebration (SolveCelebration.tsx). Theme tokens only; transform and opacity only. */
+.verdict-head { flex-wrap: wrap; }
+.solve-cele { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 12px; min-width: 0; }
+.verdict .stars.solve-stars { animation: none; }
+.solve-gains { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.solve-chip-in, .fly-ghost.solve-chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface-hi); font-weight: 600; font-size: .95rem; white-space: nowrap;
+}
+.solve-chip.xp .solve-chip-in, .fly-ghost.solve-chip.xp { color: var(--one); border-color: color-mix(in srgb, var(--one) 45%, var(--border)); }
+.solve-chip.coins .solve-chip-in, .fly-ghost.solve-chip.coins { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 45%, var(--border)); }
+.fly-ghost.solve-chip { box-shadow: 0 0 16px var(--one-glow); }

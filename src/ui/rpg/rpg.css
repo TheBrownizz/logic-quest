@@ -20,6 +20,9 @@
 .rpg-xp-track.big { height: 12px; }
 .rpg-xp-fill { display: block; height: 100%; background: linear-gradient(90deg, var(--one), var(--flow)); border-radius: inherit; transition: width .6s ease; }
 [dir="rtl"] .rpg-xp-fill, .rpg-xp-fill { margin-inline-start: 0; }
+/* the header's fill follows its counting XP frame by frame: transform only, no transition (motion language) */
+.rpg-xp-fill.scale { width: 100%; transition: none; transform-origin: right; }
+[dir="ltr"] .rpg-xp-fill.scale { transform-origin: left; }
 .rpg-xp-text { font-size: .72rem; color: var(--muted); line-height: 1.1; white-space: nowrap; }
 .rpg-coins, .rpg-balance, .rpg-price { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: var(--amber); }
 .rpg-coins.negative, .rpg-balance.negative { color: var(--danger); }

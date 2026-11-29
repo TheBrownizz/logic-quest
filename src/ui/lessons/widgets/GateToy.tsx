@@ -1,6 +1,13 @@
-import { useEffect, useState } from 'react'
-import type { KeyboardEvent } from 'react'
+import { m } from 'motion/react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { CSSProperties, KeyboardEvent } from 'react'
+import type { Bit } from '../../../logic/boolean'
 import type { GateKind } from '../../../logic/circuit'
+import { bumpProps } from '../../motion/bumpProps'
+import { pulseSchedule, type PulseSchedule } from '../../motion/motionMath'
+import { useMotionReduced } from '../../motion/reduced'
+import { SignalPulse } from '../../motion/SignalPulse'
+import { dur, ms } from '../../motion/tokens'
 import type { WidgetProps } from './types'
 import { assignmentOf, boxLayout, columnOf, flip, opened, outputOf, pickRow, rowCount, rowOf, type GateToyConfig, type GateToyGoal, type GateToyState } from './gateToyLogic'
 import './GateToy.css'
@@ -58,26 +65,40 @@ function Switch({ name, y, on, onToggle }: { name: string; y: number; on: boolea
       data-testid={`gate-switch-${name}`} onClick={onToggle} onKeyDown={key}>
       <text className="gt-var" x={14} y={y + 6} textAnchor="middle">{name}</text>
       <rect className="gt-sw-pill" x={SW_X} y={y - 15} width={SW_W} height={30} rx={15} />
-      <circle className="gt-sw-knob" cx={on ? SW_X + SW_W - 15 : SW_X + 15} cy={y} r={11} />
+      <circle className="gt-sw-knob" cx={SW_X + 15} cy={y} r={11} style={on ? { transform: `translateX(${SW_W - 30}px)` } : undefined} />
       <text className="gt-sw-val" x={on ? SW_X + 16 : SW_X + SW_W - 16} y={y + 5} textAnchor="middle">{on ? 1 : 0}</text>
     </g>
   )
 }
 
-/** GateToy: flip the switches, watch the signal travel to the lamp, and fill in the truth table row by row. */
+/** One toggle's pulse: what the wires showed before it, what they show after, and its timing. */
+interface Run { n: number; fromInputs: GateToyState['inputs']; fromOut: Bit; out: Bit; sched: PulseSchedule; ends: number }
+
+/**
+ * GateToy: flip the switches, watch the signal travel to the lamp, and fill in the truth table row by row.
+ * The logic (state, table, goal, the lamp's aria-label) updates at once; the picture follows it with a
+ * SignalPulse per changed input wire and then the output wire, in topological order (pulseSchedule), and the
+ * lamp lights only when the pulse reaches it. A toggle during a pulse jumps the picture to the previous
+ * result and runs the new pulse at double speed (retarget, never queue).
+ */
 export function GateToy({ config, onState, reducedMotion }: WidgetProps<GateToyConfig, GateToyState, GateToyGoal>) {
   const [state, setState] = useState(() => opened(config))
-  const [pulse, setPulse] = useState(0)
+  const [run, setRun] = useState<Run | null>(null)
   const [last, setLast] = useState(0)
   useEffect(() => { onState(state) }, [state])
+  const still = useMotionReduced() || reducedMotion
 
   const { vars, expr, gate } = config
   const n = vars.length
   const out = outputOf(config, state)
+  // what the drawing shows: the gate's output and the lamp follow the pulse
+  const [shown, setShown] = useState<{ gate: Bit; lamp: Bit }>({ gate: out, lamp: out })
+  const gateOn = (still ? out : shown.gate) === 1
+  const lamp: Bit = still ? out : shown.lamp
   const H = heightOf(n)
   const cy = H / 2
   const ys = pinYs(n, cy)
-  const g = body(gate, GX, cy, n, expr.display, out === 1)
+  const g = body(gate, GX, cy, n, expr.display, gateOn)
   const extra = gate ? 0 : boxLayout(expr.display).extra
   const W = W0 + extra
   const LAMP_X = LAMP_X0 + extra
@@ -86,27 +107,64 @@ export function GateToy({ config, onState, reducedMotion }: WidgetProps<GateToyC
   const rowNow = rowOf(vars, state.inputs)
   const N = rowCount(n)
 
-  const act = (next: GateToyState, row: number) => { setState(next); setLast(row); setPulse(p => p + 1) }
+  const net = useMemo(() => ({
+    nodes: [...vars, 'gate', 'lamp'],
+    wires: [...vars.map(v => ({ id: `in-${v}`, from: v, to: 'gate' })), { id: 'out', from: 'gate', to: 'lamp' }],
+  }), [vars])
+  const runRef = useRef(run)
+  runRef.current = run
+
+  const act = (next: GateToyState, row: number) => {
+    const prev = runRef.current
+    const now = performance.now()
+    const busy = !!prev && now < prev.ends
+    const sched = pulseSchedule(net, busy ? { wire: dur.explain / 2, gate: 0.03 } : {})
+    const nextOut = outputOf(config, next)
+    setState(next)
+    setLast(row)
+    setRun({ n: (prev?.n ?? 0) + 1, fromInputs: state.inputs, fromOut: out, out: nextOut, sched, ends: now + ms(sched.total) })
+    // retarget: the picture jumps to the result before this toggle, then follows the new pulse
+    setShown({ gate: out, lamp: out })
+  }
   const toggle = (v: string) => { const s = flip(config, state, v); act(s, rowOf(vars, s.inputs)) }
   const go = (row: number) => act(pickRow(config, state, row), row)
 
+  useEffect(() => {
+    if (!run) return
+    if (still) { setShown({ gate: run.out, lamp: run.out }); return }
+    const a = setTimeout(() => setShown(s => ({ ...s, gate: run.out })), ms(run.sched.arrival.gate))
+    const b = setTimeout(() => setShown({ gate: run.out, lamp: run.out }), ms(run.sched.arrival.lamp))
+    return () => { clearTimeout(a); clearTimeout(b) }
+  }, [run, still])
+
+  const wire = (id: string, points: [number, number][], from: Bit, to: Bit, quiet: boolean) => (
+    <SignalPulse key={`${id}#${run?.n ?? 0}`} data-testid={`gt-pulse-${id}`} points={points} from={from} to={to}
+      start={run?.sched.wires[id].start ?? 0} duration={run?.sched.wires[id].duration ?? 0} instant={still || !run || quiet} />
+  )
+
   return (
-    <div className={`gt${reducedMotion ? ' reduced' : ''}`} data-testid="gate-toy" data-out={out}>
+    <div className={`gt${reducedMotion ? ' reduced' : ''}`} data-testid="gate-toy" data-out={out} data-lamp={lamp} data-run={run?.n ?? 0}>
       <svg className="gt-svg" viewBox={`0 0 ${W} ${H}`} role="group" aria-label="שער עם מתגים ונורה">
-        <g key={pulse} className="gt-flow">
-          {vars.map((v, i) => (
-            <g key={v}>
-              <line className="gt-wire" x1={SW_X + SW_W} y1={ys[i]} x2={GX + 12} y2={ys[i]} />
-              {state.inputs[v] === 1 && <line className="gt-wire live" pathLength={1} x1={SW_X + SW_W} y1={ys[i]} x2={GX + 12} y2={ys[i]} style={{ ['--d' as string]: '0s' }} />}
-            </g>
-          ))}
+        <g className="gt-flow">
+          {vars.map((v, i) => {
+            const pts: [number, number][] = [[SW_X + SW_W, ys[i]], [GX + 12, ys[i]]]
+            const from = run ? run.fromInputs[v] : state.inputs[v]
+            return (
+              <g key={v}>
+                <line className="gt-wire" x1={pts[0][0]} y1={ys[i]} x2={pts[1][0]} y2={ys[i]} />
+                {wire(`in-${v}`, pts, from, state.inputs[v], from === state.inputs[v])}
+              </g>
+            )
+          })}
           <line className="gt-wire" x1={outX} y1={cy} x2={LAMP_X - 22} y2={cy} />
-          {out === 1 && <line className="gt-wire live" pathLength={1} x1={outX} y1={cy} x2={LAMP_X - 22} y2={cy} style={{ ['--d' as string]: '.45s' }} />}
+          {wire('out', [[outX, cy], [LAMP_X - 22, cy]], run ? run.fromOut : out, out, false)}
           {g.node}
-          <g className={`gt-lamp${out === 1 ? ' on' : ''}`} data-testid="gt-lamp" aria-label={`נורה: ${out}`} role="img">
+          <m.g className={`gt-lamp${lamp === 1 ? ' on' : ''}`} data-testid="gt-lamp" data-shown={lamp} aria-label={`נורה: ${out}`} role="img"
+            {...bumpProps(still ? 0 : run?.n ?? 0)}>
             <circle className="gt-bulb" cx={LAMP_X} cy={cy} r={22} />
-            <text className="gt-lamp-val" x={LAMP_X} y={cy + 7} textAnchor="middle">{out}</text>
-          </g>
+            <m.circle className="gt-bulb-on" cx={LAMP_X} cy={cy} r={22} initial={false} animate={{ opacity: lamp === 1 ? 1 : 0 }} transition={{ duration: dur.fast }} />
+            <text className="gt-lamp-val" x={LAMP_X} y={cy + 7} textAnchor="middle">{lamp}</text>
+          </m.g>
         </g>
         <text className="gt-var" x={LAMP_X} y={cy - 32} textAnchor="middle">F</text>
         {vars.map((v, i) => <Switch key={v} name={v} y={ys[i]} on={state.inputs[v] === 1} onToggle={() => toggle(v)} />)}
@@ -120,7 +178,8 @@ export function GateToy({ config, onState, reducedMotion }: WidgetProps<GateToyC
             const a = assignmentOf(vars, r)
             const tried = state.tried.includes(r)
             return (
-              <tr key={r} className={`${r === rowNow ? 'cur' : ''}${r === rowNow && r === last && pulse > 0 ? ' fresh' : ''}`} data-testid={`gt-row-${r}`} data-tried={tried}>
+              <tr key={r} className={`${r === rowNow ? 'cur' : ''}${r === rowNow && r === last && run ? ' fresh' : ''}`} data-testid={`gt-row-${r}`} data-tried={tried}
+                style={r === rowNow && run ? { ['--gt-fill-delay' as string]: `${run.sched.arrival.lamp}s` } as CSSProperties : undefined}>
                 <th scope="row"><button type="button" className="gt-rowbtn" aria-label={`נסו את שורה ${r}`} onClick={() => go(r)}>{r}</button></th>
                 {vars.map(v => <td key={v}>{a[v]}</td>)}
                 <td className={`gt-out ${tried ? `v${col[r]}` : 'unk'}`}>{tried ? col[r] : '?'}</td>

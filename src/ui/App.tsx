@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { rememberOpenStages } from '../game/lessonRules'
 import type { ProgressStore, SaveData } from '../game/progress'
 import { MapScreen } from './MapScreen'
@@ -6,7 +6,7 @@ import { Collection } from './run/Collection'
 import { RunScreen } from './run/RunScreen'
 import { SaveMenu } from './SaveMenu'
 import { NotFound, StageScreen, WorldScreen } from './StageScreen'
-import { hrefs, useRoute } from './router'
+import { hrefs, navDirection, routeKey, useRoute, type Route } from './router'
 import { useSave } from './save'
 import { AccountProvider } from './account/AccountContext'
 import { AccountButton } from './account/AccountButton'
@@ -15,23 +15,29 @@ import { PrivacyPage } from './PrivacyPage'
 import { worlds } from './worlds'
 import { HeaderBar, Toasts } from './rpg/HeaderBar'
 import { RpgProvider, useRpg } from './rpg/RpgContext'
+import { MotionProvider } from './motion/MotionProvider'
+import { lazyWithMotion } from './motion/lazyWithMotion'
+import { PageTransition } from './motion/PageTransition'
 import './theme.css'
 import './rpg/rpg.css'
+import './motion/motion.css'
+
+// Every lazily loaded screen comes with MotionScope, Motion's runtime (lazyWithMotion; see motion/MOTION.md).
 
 /** The lesson player pulls in every step view and widget, so it loads on first use (the catalog stays eager). */
-const LessonScreen = lazy(() => import('./lessons/LessonScreen').then(m => ({ default: m.LessonScreen })))
+const LessonScreen = lazyWithMotion(() => import('./lessons/LessonScreen').then(m => m.LessonScreen))
 
 /** The boss page and the exam load on first use, with the question bank (Review M1). */
-const BossScreen = lazy(() => import('./exam/BossScreen').then(m => ({ default: m.BossScreen })))
-const ExamScreen = lazy(() => import('./exam/ExamScreen').then(m => ({ default: m.ExamScreen })))
+const BossScreen = lazyWithMotion(() => import('./exam/BossScreen').then(m => m.BossScreen))
+const ExamScreen = lazyWithMotion(() => import('./exam/ExamScreen').then(m => m.ExamScreen))
 
 /** A lab room pulls in every puzzle view, the circuit editor and the schematics, so it also loads on first use. */
-const LabRoom = lazy(() => import('./lab/LabRoom').then(m => ({ default: m.LabRoom })))
+const LabRoom = lazyWithMotion(() => import('./lab/LabRoom').then(m => m.LabRoom))
 
 /** The tower, the profile and the RPG dialogs carry every class's art, so they load on first use too. */
-const TowerScreen = lazy(() => import('./rpg/TowerScreen').then(m => ({ default: m.TowerScreen })))
-const ProfileScreen = lazy(() => import('./rpg/ProfileScreen').then(m => ({ default: m.ProfileScreen })))
-const RpgOverlays = lazy(() => import('./rpg/RpgOverlays'))
+const TowerScreen = lazyWithMotion(() => import('./rpg/TowerScreen').then(m => m.TowerScreen))
+const ProfileScreen = lazyWithMotion(() => import('./rpg/ProfileScreen').then(m => m.ProfileScreen))
+const RpgOverlays = lazyWithMotion(() => import('./rpg/RpgOverlays').then(m => m.default))
 
 function TowerFallback() {
   return <p className="muted" role="status" style={{ textAlign: 'center', padding: '48px 16px' }}>טוען את המגדל…</p>
@@ -56,8 +62,7 @@ function LessonFallback() {
   return <p className="muted" role="status" style={{ textAlign: 'center', padding: '48px 16px' }}>טוען את השיעור…</p>
 }
 
-function Screen() {
-  const r = useRoute()
+function Screen({ route: r }: { route: Route }) {
   switch (r.name) {
     case 'map': return <MapScreen />
     case 'world': return <WorldScreen worldId={r.worldId} />
@@ -73,6 +78,16 @@ function Screen() {
     case 'profile': return <Suspense fallback={<TowerFallback />}><ProfileScreen /></Suspense>
     default: return <NotFound />
   }
+}
+
+/** The current screen inside a direction-aware page transition (forward slides toward the left in RTL). */
+function Routed() {
+  const r = useRoute()
+  const [nav, setNav] = useState<{ key: string; route: Route; dir: 1 | -1 | 0 }>(() => ({ key: routeKey(r), route: r, dir: 0 }))
+  const key = routeKey(r)
+  // derived from the previous screen during render (React's "state from the previous render" pattern)
+  if (key !== nav.key) setNav({ key, route: r, dir: navDirection(nav.route, r) })
+  return <PageTransition routeKey={key} direction={key === nav.key ? nav.dir : 0}><Screen route={r} /></PageTransition>
 }
 
 /** Every world's stages opened by finished lessons, recorded in the save (see rememberOpenStages). */
@@ -93,24 +108,26 @@ function OpenStagesKeeper() {
 export function App({ store }: { store?: ProgressStore }) {
   const [menu, setMenu] = useState(false)
   return (
-    <AccountProvider store={store}>
-      <RpgProvider>
-        <OpenStagesKeeper />
-        <header className="topbar">
-          <a className="brand mono" href={hrefs.map}>Logic<span className="accent">Quest</span></a>
-          <HeaderBar />
-          <nav className="row">
-            <a className="btn ghost" href={hrefs.collection}>אוסף</a>
-            <button className="btn ghost" onClick={() => setMenu(true)}>שמירה</button>
-            <AccountButton />
-          </nav>
-        </header>
-        <GuestNudge />
-        <main className="main"><Screen /></main>
-        {menu && <SaveMenu onClose={() => setMenu(false)} />}
-        <Toasts />
-        <RpgDialogs />
-      </RpgProvider>
-    </AccountProvider>
+    <MotionProvider>
+      <AccountProvider store={store}>
+        <RpgProvider>
+          <OpenStagesKeeper />
+          <header className="topbar">
+            <a className="brand mono" href={hrefs.map}>Logic<span className="accent">Quest</span></a>
+            <HeaderBar />
+            <nav className="row">
+              <a className="btn ghost" href={hrefs.collection}>אוסף</a>
+              <button className="btn ghost" onClick={() => setMenu(true)}>שמירה</button>
+              <AccountButton />
+            </nav>
+          </header>
+          <GuestNudge />
+          <main className="main"><Routed /></main>
+          {menu && <SaveMenu onClose={() => setMenu(false)} />}
+          <Toasts />
+          <RpgDialogs />
+        </RpgProvider>
+      </AccountProvider>
+    </MotionProvider>
   )
 }

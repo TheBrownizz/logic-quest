@@ -1,0 +1,10 @@
+/* The motion language's shared styles. Theme tokens only. */
+.fly-ghost {
+  position: fixed; z-index: 60; pointer-events: none; display: inline-flex; align-items: center; justify-content: center;
+  gap: 4px; white-space: nowrap; will-change: transform, opacity;
+}
+.sig-lit { fill: none; stroke: var(--one); stroke-width: 3; stroke-linecap: round; filter: drop-shadow(0 0 3px var(--one-glow)); }
+.sig-head { pointer-events: none; }
+.sig-head.v1 { fill: var(--flow); stroke: var(--one); stroke-width: 2; filter: drop-shadow(0 0 6px var(--one-glow)); }
+.sig-head.v0 { fill: var(--bg); stroke: var(--zero); stroke-width: 2; }
+.page-tx { min-width: 0; }

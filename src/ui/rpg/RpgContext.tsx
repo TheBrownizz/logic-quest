@@ -18,6 +18,8 @@ export const POPUPS_KEY = 'lq-ui:rpg-popups'
 const popupsOff = () => uiGet(POPUPS_KEY) === 'off'
 
 export interface Toast { id: number; xp: number; coins: number }
+/** What the player's last update touching a room gained (the room-solved celebration shows it). */
+export interface RoomGain { xp: number; coins: number; at: number }
 export interface LevelUp { from: number; to: number; rankFrom: Rank; rankTo: Rank; coins: number }
 export interface Welcome { xp: number; coins: number; level: number }
 
@@ -61,6 +63,11 @@ interface Api {
   closePicker: (skipped: boolean) => void
   /** A level-up the tower's companion should still celebrate (cleared once seen). */
   celebrate: number
+  /**
+   * The XP and coins gained by the player's latest own update that changed this room's saved result
+   * (0 and 0 for a solve that improved nothing), or undefined if none happened in this tab yet.
+   */
+  roomGain: (roomId: string) => RoomGain | undefined
 }
 
 const Ctx = createContext<Api | null>(null)
@@ -98,6 +105,7 @@ export function RpgProvider({ children }: { children: ReactNode }) {
   const [celebrate, setCelebrate] = useState(0)
   const nextId = useRef(1)
   const last = useRef<{ id: number; at: number } | null>(null)
+  const gains = useRef(new Map<string, RoomGain>())
 
   // first load: the welcome summary once, or just mark a new player's level as seen
   useEffect(() => {
@@ -110,8 +118,12 @@ export function RpgProvider({ children }: { children: ReactNode }) {
   useEffect(() => subscribeLocal((before, after) => {
     const xp = shownXp(after) - shownXp(before)
     const coins = shownEarned(after) - shownEarned(before)
+    const at = Date.now()
+    for (const id of Object.keys(after.rooms)) {
+      if (after.rooms[id] !== before.rooms[id]) gains.current.set(id, { xp: Math.max(0, xp), coins: Math.max(0, coins), at })
+    }
     if (xp > 0 || coins > 0) {
-      const now = Date.now()
+      const now = at
       const l = last.current
       if (l && now - l.at < MERGE_MS) {
         l.at = now
@@ -156,6 +168,7 @@ export function RpgProvider({ children }: { children: ReactNode }) {
     openPicker: () => setPicker('switch'),
     closePicker: skipped => { if (skipped && picker === 'first') uiSet(PICKER_SKIP_KEY, '1'); setPicker(null) },
     celebrate,
+    roomGain: id => gains.current.get(id),
   }), [state, save, act, toasts, levelUp, welcome, picker, celebrate])
   return <Ctx.Provider value={api}><FirstPicker set={setPicker} busy={welcome !== null || levelUp !== null} chosen={chosen} open={picker !== null} />{children}</Ctx.Provider>
 }
@@ -173,6 +186,11 @@ function FirstPicker({ set, busy, chosen, open }: { set: (p: 'first') => void; b
     if (onMap && !busy && !chosen && !open && !popupsOff() && uiGet(PICKER_SKIP_KEY) !== '1') set('first')
   }, [onMap, busy, chosen, open, set])
   return null
+}
+
+/** useRpg, or null outside an RpgProvider (components that also render in isolated unit tests). */
+export function useRpgMaybe(): Api | null {
+  return useContext(Ctx)
 }
 
 export function useRpg(): Api {

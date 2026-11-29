@@ -5,24 +5,22 @@
 .gt-expr { fill: var(--text); font: 600 14px var(--font-mono); }
 
 .gt-wire { stroke: var(--zero); stroke-width: 3; fill: none; stroke-linecap: round; }
-.gt-wire.live { stroke: var(--one); stroke-dasharray: 1; stroke-dashoffset: 0; filter: drop-shadow(0 0 3px var(--one-glow)); animation: gt-draw .32s ease-out backwards; animation-delay: var(--d, 0s); }
-@keyframes gt-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+/* the lit part of a wire and the travelling head are SignalPulse's (.sig-lit, .sig-head in motion.css) */
 
 .gt-body { fill: var(--surface-hi); stroke: var(--zero); stroke-width: 2.5; stroke-linejoin: round; }
 .gt-body-line { stroke: var(--zero); stroke-width: 2.5; stroke-linecap: round; }
-.gt-body.on, .gt-body-line.on { stroke: var(--one); animation: gt-body-on .3s ease-out .25s backwards; }
-@keyframes gt-body-on { from { stroke: var(--zero); } }
+.gt-body.on, .gt-body-line.on { stroke: var(--one); }
 
 .gt-bulb { fill: var(--bg); stroke: var(--zero); stroke-width: 3; }
 .gt-lamp-val { fill: var(--muted); font: 700 20px var(--font-mono); }
-.gt-lamp.on .gt-bulb { fill: var(--one); stroke: var(--one); filter: drop-shadow(0 0 10px var(--one-glow)); animation: gt-lamp .35s ease-out .7s backwards; }
+.gt-bulb-on { fill: var(--one); stroke: var(--one); stroke-width: 3; filter: drop-shadow(0 0 10px var(--one-glow)); }
+.gt-lamp.on .gt-bulb { stroke: var(--one); }
 .gt-lamp.on .gt-lamp-val { fill: var(--on-one); }
-@keyframes gt-lamp { from { fill: var(--bg); stroke: var(--zero); filter: none; } }
 
 .gt-sw { cursor: pointer; outline: none; }
 .gt-sw-pill { fill: var(--bg); stroke: var(--zero); stroke-width: 2.5; transition: stroke .15s, fill .15s; }
 .gt-sw.on .gt-sw-pill { stroke: var(--one); fill: color-mix(in srgb, var(--one) 16%, var(--bg)); }
-.gt-sw-knob { fill: var(--zero); transition: cx .15s; }
+.gt-sw-knob { fill: var(--zero); transition: transform .15s; }
 .gt-sw.on .gt-sw-knob { fill: var(--one); filter: drop-shadow(0 0 4px var(--one-glow)); }
 .gt-sw-val { fill: var(--muted); font: 700 14px var(--font-mono); pointer-events: none; }
 .gt-sw:hover .gt-sw-pill { stroke: var(--amber); }
@@ -43,7 +41,7 @@
   min-width: 30px; min-height: 28px; cursor: pointer; transition: border-color .15s, color .15s;
 }
 .gt-rowbtn:hover, .gt-rowbtn:focus-visible { border-color: var(--amber); color: var(--amber); outline: none; }
-.gt-table tbody tr.fresh td.gt-out { animation: gt-fill .45s ease-out .6s backwards; }
+.gt-table tbody tr.fresh td.gt-out { animation: gt-fill .45s ease-out var(--gt-fill-delay, .6s) backwards; }
 @keyframes gt-fill { from { opacity: 0; transform: scale(.4); } 60% { transform: scale(1.25); } }
 
 .gt.reduced *, .gt.reduced *::before { animation: none !important; transition: none !important; }

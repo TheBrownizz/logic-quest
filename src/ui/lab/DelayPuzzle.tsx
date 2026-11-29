@@ -1,13 +1,12 @@
 import { useId, useMemo, useState, type FormEvent } from 'react'
 import type { LabPuzzle, World } from '../../content/types'
 import type { RoomResult } from '../../game/progress'
-import { stars } from '../../game/rules'
 import { arrivalTimes, criticalPath, type Node } from '../../logic/circuit'
 import { useSave } from '../save'
-import { Stars } from '../Stars'
 import { CircuitEditor } from './CircuitEditor'
 import { ExamSaveNote, HostHints, RestartButton, useExamGrade, type PuzzleHost } from './roomParts'
 import { autoLayout, needsLayout } from './labLogic'
+import { SolveStars } from './SolveCelebration'
 import { referenceChips } from '../../content/chips'
 
 type DelayPz = Extract<LabPuzzle, { type: 'delay' }>
@@ -94,7 +93,7 @@ export function DelayPuzzle({ host, puzzle, world }: { host: PuzzleHost; puzzle:
             <div className="verdict good" role="status">
               <div className="verdict-head">
                 <strong className="verdict-title">נכון!</strong>
-                {done.result && <Stars n={stars(done.result)} testId="result-stars" />}
+                {done.result && <SolveStars result={done.result} />}
               </div>
               <p>המסלול הקריטי מסומן בכתום; ליד כל רכיב זמן ההגעה שלו.</p>
             </div>

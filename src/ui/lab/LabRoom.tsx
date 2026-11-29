@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { RoomResult } from '../../game/progress'
-import { isStageUnlocked, stars } from '../../game/rules'
+import { isStageUnlocked } from '../../game/rules'
 import { stageRoomsOpen } from '../../game/lessonRules'
 import { LessonsLockNote, LockNote } from '../LockNote'
 import type { Bit, TruthTable } from '../../logic/boolean'
@@ -9,9 +9,9 @@ import { hasQueryFlag, hrefs } from '../router'
 import { useSave } from '../save'
 import { NotFound } from '../StageScreen'
 import { Prose } from '../Prose'
-import { Stars } from '../Stars'
 import { CircuitEditor } from './CircuitEditor'
 import { PuzzleView } from './PuzzleView'
+import { SolveRoomContext, SolveStars } from './SolveCelebration'
 import { ExamSaveNote, HostHints, useExamGrade, useRoomHost, type PuzzleHost } from './roomParts'
 import {
   alignTable, autoLayout, checkCircuit, errorText, findRoom, initialCircuit,
@@ -50,7 +50,9 @@ function RoomView({ world, stage, room }: NonNullable<ReturnType<typeof findRoom
       <a className="back" href={hrefs.stage(world.id, stage.id)}>→ {stage.title}</a>
       <h1 className="title">{room.title}</h1>
       <Prose as="p" className="intro" text={room.intro} />
-      <PuzzleView key={key} host={host} puzzle={pz} world={world} room={{ id: room.id, autofill: attempt === 0 }} />
+      <SolveRoomContext.Provider value={room.id}>
+        <PuzzleView key={key} host={host} puzzle={pz} world={world} room={{ id: room.id, autofill: attempt === 0 }} />
+      </SolveRoomContext.Provider>
       {save.rooms[room.id]?.solved && <NextRoom world={world} stage={stage} room={room} />}
     </section>
   )
@@ -225,12 +227,11 @@ export function CircuitPuzzleView({ host, puzzle, room }: { host: PuzzleHost; pu
 function VerdictView({ v, puzzle }: { v: Verdict; puzzle: CircuitPuzzle }) {
   const r = v.res
   if (r.kind === 'ok') {
-    const got = stars(v.result)
     return (
       <div className="verdict good" role="status">
         <div className="verdict-head">
           <strong className="verdict-title">נכון!</strong>
-          {v.result && <Stars n={got} testId="result-stars" />}
+          {v.result && <SolveStars result={v.result} />}
         </div>
         <p className="mono-num">{r.gates} שערים · אופטימום {puzzle.optimalGates}</p>
         <ul className="checks">
