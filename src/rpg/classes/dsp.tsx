@@ -90,7 +90,7 @@ const Background: FC<ArtProps> = ({ palette }) => {
         {/* an LED level meter, toward the far end: green low, pink at the top */}
         <rect x={158} y={22} width={20} height={78} rx={3} fill={shade(fabric, 55)} {...line} />
         {Array.from({ length: 12 }, (_, i) => {
-          const lit = i < 8
+          const lit = i >= 4
           return <rect key={i} x={163} y={26 + i * 5.8} width={10} height={3.6} rx={0.8} fill={i < 3 ? palette.accent : palette.glow} opacity={lit ? 1 : 0.18} />
         })}
       </OnWall>
@@ -197,9 +197,9 @@ const Spectrogram: FC<ArtProps> = ({ palette }) => {
       <rect x={x0} y={y0} width={COLS * cw} height={ROWS * ch} fill="none" {...thin} />
       {/* axes */}
       <g fill={TOKENS.paper} fontSize={4.6} opacity={0.9}>
-        <text x={12} y={y0 + 4}>8k</text><text x={12} y={y0 + ROWS * ch / 2 + 2}>4k</text><text x={15} y={y0 + ROWS * ch}>0</text>
+        <text x={12} y={y0 + 4}>8k</text><text x={12} y={y0 + ROWS * ch / 2 + 2}>4k</text><text x={15} y={y0 + ROWS * ch}>0</text><text x={11.5} y={y0 + ROWS * ch + 7}>Hz</text>
         <text x={x0} y={y0 + ROWS * ch + 7}>t →</text>
-        <text x={x0 + 54} y={y0 + ROWS * ch + 7}>Hz ↑ STFT</text>
+        <text x={x0 + 58} y={y0 + ROWS * ch + 7}>STFT</text>
       </g>
       {/* the colour scale */}
       {ramp.map((c, i) => <rect key={i} x={106} y={64 - i * 7.5} width={3} height={7.5} fill={c} />)}
@@ -260,11 +260,10 @@ const Mixer: FC<ArtProps> = ({ palette }) => {
           <g key={m}>
             {Array.from({ length: 12 }, (_, i) => {
               const on = i < (m ? 7 : 9)
-              return <rect key={i} x={5 + m * 18 + i * 1.2} y={3.5 + m * 0 } width={0.9} height={7} fill={i > 9 ? palette.accent : palette.glow} opacity={on ? 1 : 0.2} />
+              return <rect key={i} x={5 + m * 18 + i * 1.2} y={3.5} width={0.9} height={7} fill={i > 9 ? palette.accent : palette.glow} opacity={on ? 1 : 0.2} />
             })}
           </g>
         ))}
-        {Array.from({ length: 8 }, (_, i) => <rect key={i} x={7 + i * 4.6} y={3 + (i % 3)} width={2.6} height={6 - (i % 3)} fill="none" stroke="none" />)}
         <circle cx={w * 16 - 8} cy={6} r={1.4} fill={palette.accent} {...thin} />
       </LeftFace>
       {/* the strips: a slot and a fader cap per channel, a trim knob and a button above */}
@@ -318,7 +317,7 @@ const MonitorSpeaker: FC<ArtProps> = ({ palette }) => {
   )
 }
 
-/** מיקרופון אולפן (floor): a large-diaphragm condenser mic in a shock mount on a boom stand, with a pop filter in front; sound arrives from the right and is picked up. */
+/** מיקרופון אולפן (floor): a large-diaphragm condenser mic in a shock mount on a boom stand, with a pop filter in front; sound comes in from the left and fades at the pop filter's mesh. */
 const Microphone: FC<ArtProps> = ({ palette }) => {
   const metal = TOKENS.metal
   return (
@@ -347,10 +346,10 @@ const Microphone: FC<ArtProps> = ({ palette }) => {
         {[-10, -5, 0, 5, 10].map(k => <line key={`a${k}`} x1={55 + k * 0.8} y1={54 - 14 * Math.sqrt(Math.max(0, 1 - (k / 10) ** 2))} x2={55 + k * 0.8} y2={54 + 14 * Math.sqrt(Math.max(0, 1 - (k / 10) ** 2))} />)}
         {[-10, -5, 0, 5, 10].map(k => <line key={`b${k}`} x1={55 - 9.4 * Math.sqrt(Math.max(0, 1 - (k / 14) ** 2))} y1={54 + k} x2={55 + 9.4 * Math.sqrt(Math.max(0, 1 - (k / 14) ** 2))} y2={54 + k} />)}
       </g>
-      {/* sound arriving from the right and fading as it reaches the filter */}
+      {/* sound arriving from the left and fading as it reaches the filter's mesh */}
       {[0, 1, 2].map(k => (
-        <g key={k} className="rpg-dsp-voice" style={{ animationDelay: `${-k * 0.9}s`, transform: `translate(${-k * 7}px, 0)`, opacity: 0.8 - k * 0.3 }}>
-          <path d="M 100 40 q -7 14 0 28" fill="none" stroke={palette.glow} strokeWidth={1.7} strokeLinecap="round" />
+        <g key={k} className="rpg-dsp-voice" style={{ animationDelay: `${-k * 0.9}s`, transform: `translate(${k * 7}px, 0)`, opacity: 0.8 - k * 0.3 }}>
+          <path d="M 18 42 q 7 12 0 24" fill="none" stroke={palette.glow} strokeWidth={1.7} strokeLinecap="round" />
         </g>
       ))}
     </g>

@@ -64,9 +64,19 @@ test('companions at 3x in the class picker', async ({ page }) => {
     await card.scrollIntoViewIfNeeded()
     await expect(card.locator('svg')).toBeVisible()
     if (SHOTS) {
-      const svg = card.locator('svg').first()
-      await svg.evaluate(el => { (el as SVGElement).style.width = '360px'; (el as SVGElement).style.height = '360px' })
-      await svg.screenshot({ path: `${SHOTS}/task-3-${id}-companion-3x.png` })
+      // a standalone copy at 3x (the card clips and shows its neighbours), on its own backdrop
+      const html = await card.locator('svg').first().evaluate(el => el.outerHTML)
+      await page.evaluate(h => {
+        const d = document.createElement('div')
+        d.id = 'shot3x'
+        d.style.cssText = 'position:fixed;left:0;top:0;width:324px;height:324px;z-index:99999;background:#2b3150'
+        d.innerHTML = h
+        const s = d.querySelector('svg')!
+        s.setAttribute('width', '324'); s.setAttribute('height', '324'); s.style.width = '324px'; s.style.height = '324px'
+        document.body.appendChild(d)
+      }, html)
+      await page.locator('#shot3x').screenshot({ path: `${SHOTS}/task-3-${id}-companion-3x.png` })
+      await page.evaluate(() => document.getElementById('shot3x')!.remove())
     }
   }
 })

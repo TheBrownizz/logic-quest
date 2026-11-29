@@ -44,10 +44,19 @@ for (const id of IDS) {
       }
       expect(svg(createElement(art.Background, { palette, animate: true }))).not.toMatch(/NaN|undefined/)
     })
-    it('its CSS animates the companion on react and celebrate and every animation is under .rpg-animate', () => {
+    it('its CSS animates the companion on react and celebrate, and every animation is under .rpg-animate', () => {
       const c = css(id)
-      for (const mood of ['react', 'celebrate']) expect(c).toContain(`.is-${mood}`)
+      for (const mood of ['react', 'celebrate']) {
+        const rule = c.split('}').find(r => new RegExp(`\\.rpg-animate[^{]*\\.is-${mood}[^{]*\\{[^]*animation\\s*:`).test(r + '}'))
+        expect(rule, mood).toBeTruthy()
+      }
       expect((c.match(/animation:/g) ?? []).length).toBeGreaterThanOrEqual(8)
+    })
+    it('names no class or keyframe after a colour', () => {
+      const names = [...(css(id).matchAll(/\.(rpg-[\w-]+)/g)), ...(css(id).matchAll(/@keyframes\s+([\w-]+)/g)), ...(css(id).matchAll(/animation:\s*([\w-]+)/g))].map(m => m[1])
+      const colour = /(^|-)(white|black|red|green|blue|yellow|orange|purple|pink|gray|grey|gold|silver|brown|cyan|magenta)(-|$)/
+      expect(names.length).toBeGreaterThan(20)
+      expect(names.filter(n => colour.test(n))).toEqual([])
     })
   })
 }

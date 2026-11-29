@@ -138,7 +138,6 @@ const Companion: FC<CompanionProps> = ({ palette, mood }) => {
         <rect x={48} y={72} width={24} height={20} rx={3} fill={tint(shell, 28)} {...thin} />
         {[0, 1, 2].map(i => <rect key={i} x={51 + i * 7.4} y={76} width={5.4} height={6} rx={1} fill={palette.glow} {...thin} />)}
         {[[51, 87], [69, 87]].map(([x, y]) => <circle key={x} cx={x} cy={y} r={1.2} fill={dark} />)}
-        {[[52, 84], [68, 84]].map(([x]) => <rect key={x} x={x - 6} y={96} width={12} height={5} fill="none" />)}
         {[52, 68].map(x => (
           <g key={x}>
             <rect x={x - 5} y={88} width={10} height={13} rx={4} fill={tint(shell, 6)} {...line} />
@@ -182,14 +181,14 @@ const dec = (x: number, lo: number, hi: number, a: number, b: number) => a + ((M
 const BodePlot: FC<ArtProps> = ({ palette }) => {
   const paper = TOKENS.paper
   const x0 = 22, x1 = 102
-  const my0 = 21, my1 = 50, py0 = 58, py1 = 84
+  const my0 = 19, my1 = 54, py0 = 59, py1 = 84
   const K = 3, wp = 10
   const mag = (w: number) => 20 * Math.log10(K / (w * Math.sqrt(1 + (w / wp) ** 2)))
   const ph = (w: number) => -90 - (Math.atan(w / wp) * 180) / Math.PI
-  const dbY = (db: number) => my1 - ((db + 52) / 84) * (my1 - my0)
+  const dbY = (db: number) => Math.max(my0, Math.min(my1, my1 - ((db + 30) / 62) * (my1 - my0)))
   const phY = (p: number) => py1 - ((p + 190) / 110) * (py1 - py0)
   const ws = Array.from({ length: 41 }, (_, i) => Math.pow(10, -1 + (i * 3) / 40))
-  const curve = (f: (w: number) => number, y: (v: number) => number) => ws.map((w, i) => `${i ? 'L' : 'M'} ${dec(w, 0.1, 100, x0, x1).toFixed(1)} ${y(f(w)).toFixed(1)}`).join(' ')
+  const curve = (f: (w: number) => number, y: (v: number) => number, floor = -Infinity) => ws.filter(w => f(w) >= floor).map((w, i) => `${i ? 'L' : 'M'} ${dec(w, 0.1, 100, x0, x1).toFixed(1)} ${y(f(w)).toFixed(1)}`).join(' ')
   let wc = 1
   for (let i = 0; i < 60; i++) wc = (wc + K / Math.sqrt(1 + (wc / wp) ** 2)) / 2 // solves |L| = 1 by fixed point
   const xc = dec(wc, 0.1, 100, x0, x1)
@@ -209,7 +208,7 @@ const BodePlot: FC<ArtProps> = ({ palette }) => {
       {/* the 0 dB and −180° lines */}
       <line x1={x0} y1={dbY(0)} x2={x1} y2={dbY(0)} stroke={palette.accent} strokeWidth={0.9} strokeDasharray="2.4 1.6" />
       <line x1={x0} y1={phY(-180)} x2={x1} y2={phY(-180)} stroke={palette.accent} strokeWidth={0.9} strokeDasharray="2.4 1.6" />
-      <path d={curve(mag, dbY)} fill="none" stroke={shade(palette.primary, 10)} strokeWidth={1.6} strokeLinejoin="round" strokeLinecap="round" />
+      <path d={curve(mag, dbY, -30)} fill="none" stroke={shade(palette.primary, 10)} strokeWidth={1.6} strokeLinejoin="round" strokeLinecap="round" />
       <path d={curve(ph, phY)} fill="none" stroke={shade(palette.primary, 10)} strokeWidth={1.6} strokeLinejoin="round" strokeLinecap="round" />
       {/* the gain crossover (|L| = 0 dB) and the phase margin */}
       <line x1={xc} y1={my0} x2={xc} y2={py1} stroke={ink} strokeWidth={0.6} strokeDasharray="1.6 1.4" />
@@ -292,7 +291,6 @@ const RobotArm: FC<ArtProps> = ({ palette }) => {
       <rect x={sh.x - 7} y={sh.y - 2} width={14} height={P(0, 0, 0.65).y - sh.y + 2} fill={shade(arm, 10)} {...line} />
       <g className="rpg-control-shoulder" style={o(sh)}>
         <Link a={sh} b={el} w={7} fill={arm} />
-        <rect x={sh.x - 3} y={sh.y - 22} width={14} height={4} fill="none" />
         <g className="rpg-control-elbow" style={o(el)}>
           <Link a={el} b={wr} w={6} fill={tint(arm, 12)} />
           <g className="rpg-control-wrist" style={o(wr)}>
@@ -323,10 +321,10 @@ const Pendulum: FC<ArtProps> = ({ palette }) => {
     <g className="rpg-control-pendulum">
       <FloorShadow r={1.4} />
       {/* the rail: two end stops and a slotted bar on legs */}
-      {[-1.25, 1.1].map(x => <IsoBox key={x} x={x} y={-0.35} w={0.15} d={0.7} h={0.5} fill={shade(palette.primary, 20)} />)}
-      <IsoBox x={-1.3} y={-0.25} w={2.7} d={0.5} h={0.18} fill={palette.primary} top={tint(palette.primary, 14)} />
+      {[-1.45, 1.3].map(x => <IsoBox key={x} x={x} y={-0.35} w={0.15} d={0.7} h={0.5} fill={shade(palette.primary, 20)} />)}
+      <IsoBox x={-1.5} y={-0.25} w={3.0} d={0.5} h={0.18} fill={palette.primary} top={tint(palette.primary, 14)} />
       {(() => {
-        const a = P(-1.1, 0, 0.19), b = P(1.2, 0, 0.19)
+        const a = P(-1.3, 0, 0.19), b = P(1.4, 0, 0.19)
         return <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={shade(palette.primary, 55)} strokeWidth={1.4} strokeLinecap="round" />
       })()}
       <g className="rpg-control-cart">
@@ -353,12 +351,12 @@ const Drone: FC<ArtProps> = ({ palette }) => {
   const arms: [number, number, boolean][] = [[0, -0.95, false], [0.95, 0, true], [0, 0.95, true], [-0.95, 0, false]]
   const pad = isoEllipse(0, 0, 0.08, 1.35)
   const order = [...arms].sort((a, b) => a[0] + a[1] - (b[0] + b[1]))
-  const prop = (gx: number, gy: number, i: number) => {
+  const prop = (gx: number, gy: number, i: number, spin: boolean) => {
     const c = P(gx, gy, zb + 0.22)
     return (
       <g key={i} transform={`translate(${c.x} ${c.y}) scale(1 0.5)`}>
         <circle r={14} fill={mix(TOKENS.glass, 'transparent', 78)} stroke={mix(palette.glow, 'transparent', 45)} strokeWidth={0.8} />
-        <g className="rpg-control-prop" style={{ animationDelay: `${-i * 0.13}s` }}>
+        <g className="rpg-control-prop" style={{ animationDelay: `${-i * 0.13}s`, animationDirection: spin ? 'normal' : 'reverse' }}>
           <path d="M -14 0 L 0 -1.6 L 14 0 L 0 1.6 Z" fill={INK} stroke={INK} strokeWidth={1.2} strokeLinejoin="round" />
           <path d="M -12.4 0 L 0 -0.8 L 12.4 0 L 0 0.8 Z" fill={tint(TOKENS.metal, 20)} />
         </g>
@@ -366,7 +364,6 @@ const Drone: FC<ArtProps> = ({ palette }) => {
       </g>
     )
   }
-  const bd = P(0, 0, zb)
   return (
     <g className="rpg-control-drone">
       <FloorShadow r={1.3} />
@@ -389,7 +386,7 @@ const Drone: FC<ArtProps> = ({ palette }) => {
             <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={shade(palette.primary, 5)} strokeWidth={2.6} strokeLinecap="round" />
             <IsoCylinder gx={gx} gy={gy} z={zb} r={0.2} h={0.22} fill={shade(palette.primary, 35)} top={tint(palette.primary, 10)} />
             <circle cx={P(gx, gy, zb + 0.02).x} cy={P(gx, gy, zb).y + 3} r={1.5} fill={front ? palette.glow : palette.accent} />
-            {prop(gx, gy, i)}
+            {prop(gx, gy, i, front)}
           </g>
         )
       })}
@@ -397,7 +394,6 @@ const Drone: FC<ArtProps> = ({ palette }) => {
       <circle cx={P(0.3, 0.3, zb - 0.3).x} cy={P(0.3, 0.3, zb - 0.3).y} r={4.2} fill={TOKENS.night} {...line} />
       <circle cx={P(0.3, 0.3, zb - 0.3).x + 1} cy={P(0.3, 0.3, zb - 0.3).y - 1} r={1.2} fill={palette.glow} />
       <IsoBox x={-0.2} y={-0.2} z={zb + 0.18} w={0.4} d={0.4} h={0.1} fill={palette.accent} />
-      <circle cx={bd.x} cy={bd.y - 0.5} r={0.01} fill="none" />
     </g>
   )
 }
@@ -408,18 +404,16 @@ const Conveyor: FC<ArtProps> = ({ palette }) => {
   const belt = shade(palette.primary, 40)
   const crate = (x: number, k: number) => (
     <g key={k} className="rpg-control-crate" style={{ animationDelay: `${-k * 2.6}s` }}>
-      <IsoBox x={x} y={-0.28} z={zb + 0.2} w={0.56} d={0.56} h={0.5} fill={k % 2 ? tint(palette.secondary, 8) : palette.secondary} />
-      <polygon points={pts(P(x + 0.28, -0.28, zb + 0.7), P(x + 0.28, 0.28, zb + 0.7), P(x + 0.28, 0.28, zb + 0.55), P(x + 0.28, -0.28, zb + 0.55))} fill="none" />
-      <line x1={P(x, -0.28, zb + 0.7).x} y1={P(x, -0.28, zb + 0.7).y} x2={P(x + 0.56, 0.28, zb + 0.7).x} y2={P(x + 0.56, 0.28, zb + 0.7).y} stroke={palette.accent} strokeWidth={1.6} strokeLinecap="round" />
+      <IsoBox x={x} y={-0.28} z={zb + 0.25} w={0.56} d={0.56} h={0.5} fill={k % 2 ? tint(palette.secondary, 8) : palette.secondary} />
+      <line x1={P(x, -0.28, zb + 0.75).x} y1={P(x, -0.28, zb + 0.75).y} x2={P(x + 0.56, 0.28, zb + 0.75).x} y2={P(x + 0.56, 0.28, zb + 0.75).y} stroke={palette.accent} strokeWidth={1.6} strokeLinecap="round" />
     </g>
   )
   const eye = (side: 1 | -1) => {
-    const base = P(0.1, side * 0.62, 0.2), top = P(0.1, side * 0.62, 1.4)
+    const top = P(0.1, side * 0.62, 1.4)
     return (
       <g>
         <IsoCylinder gx={0.1} gy={side * 0.62} z={0.2} r={0.09} h={1.2} fill={shade(TOKENS.metal, 8)} />
         <circle cx={top.x} cy={top.y} r={3} fill={side > 0 ? palette.glow : palette.accent} {...thin} />
-        <circle cx={base.x} cy={base.y} r={0} />
       </g>
     )
   }
@@ -438,7 +432,7 @@ const Conveyor: FC<ArtProps> = ({ palette }) => {
       <IsoLyingCylinder axis="gy" gx={gx + w} gy={gy + d} z={zb + 0.1} r={0.2} len={d} fill={TOKENS.metal} />
       {/* side rails */}
       <IsoBox x={gx} y={gy + d} z={zb + 0.25} w={w} d={0.08} h={0.2} fill={palette.accent} />
-      {[-0.95, 0.35].map((x, k) => crate(x, k))}
+      {[0, 1].map(k => crate(-1.45, k))}
       {eye(1)}
       <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={palette.glow} strokeWidth={1.1} strokeDasharray="2 2.4" strokeLinecap="round" />
     </g>

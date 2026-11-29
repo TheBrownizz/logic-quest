@@ -154,12 +154,14 @@ const Companion: FC<CompanionProps> = ({ palette, mood }) => {
         <circle cx={60} cy={73} r={2.2} fill={palette.accent} {...thin} />
         <g className="rpg-rf-bat-head">
           {/* the antenna, with signal arcs */}
+          <g transform="translate(0 4)">
           <line x1={60} y1={30} x2={60} y2={14} stroke={INK} strokeWidth={3.2} strokeLinecap="round" />
           <line x1={60} y1={30} x2={60} y2={14} stroke={tint(palette.secondary, 25)} strokeWidth={1.4} strokeLinecap="round" />
           <circle cx={60} cy={12.5} r={3} fill={palette.accent} {...thin} />
           <g className="rpg-rf-bat-arcs" fill="none" stroke={palette.glow} strokeWidth={1.6} strokeLinecap="round">
             <path d="M 54 6 a 8 8 0 0 1 0 13" /><path d="M 66 6 a 8 8 0 0 0 0 13" />
             <path d="M 50 3 a 13 13 0 0 1 0 19" /><path d="M 70 3 a 13 13 0 0 0 0 19" />
+          </g>
           </g>
           {/* ears, with an inner accent */}
           <path d="M 44 46 L 36 18 L 53 36 Z" fill={fur} {...line} />

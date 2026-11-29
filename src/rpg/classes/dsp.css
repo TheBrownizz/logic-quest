@@ -26,17 +26,17 @@
 .rpg-animate .rpg-dsp-absorb { animation: rpg-dsp-absorb 3.3s ease-in infinite; }
 @keyframes rpg-dsp-absorb { 0% { transform: translateX(0); opacity: .9; } 100% { transform: translateX(30px); opacity: 0; } }
 
-/* mixer: the faders ride along their slots (the slots run along gy: 2 left and 1 down on screen per 1/8 unit... scaled) */
+/* mixer: the faders ride along their slots (the slots run along gy: 2 px left and 1 px down on screen per px of travel) */
 .rpg-animate .rpg-dsp-fader { animation: rpg-dsp-ride 6s ease-in-out infinite; }
-@keyframes rpg-dsp-ride { 0%, 100% { transform: translate(0, 0); } 35% { transform: translate(-5.6px, 2.8px); } 70% { transform: translate(3.2px, -1.6px); } }
+@keyframes rpg-dsp-ride { 0%, 100% { transform: translate(0, 0); } 35% { transform: translate(-4.8px, 2.4px); } 70% { transform: translate(2.8px, -1.4px); } }
 
 /* monitor speaker: the woofer cone pumps at 2 Hz (120 bpm) */
 .rpg-animate .rpg-dsp-cone { animation: rpg-dsp-pump .5s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 50%; }
 @keyframes rpg-dsp-pump { 0%, 100% { transform: scale(1); } 40% { transform: scale(1.1); } }
 
-/* microphone: sound arrives from the right and fades at the pop filter */
+/* microphone: sound arrives from the left and fades at the pop filter's mesh */
 .rpg-animate .rpg-dsp-voice { animation: rpg-dsp-voice 2.8s ease-out infinite; }
-@keyframes rpg-dsp-voice { 0% { transform: translateX(0); opacity: .9; } 100% { transform: translateX(-24px); opacity: 0; } }
+@keyframes rpg-dsp-voice { 0% { transform: translateX(0); opacity: .9; } 100% { transform: translateX(26px); opacity: 0; } }
 
 /* synth: the oscillator's sine scrolls across the scope (one period = 6.4 units) */
 .rpg-animate .rpg-dsp-sine { animation: rpg-dsp-sine 2.4s linear infinite; }
