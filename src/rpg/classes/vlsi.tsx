@@ -147,7 +147,7 @@ const Companion: FC<CompanionProps> = ({ palette, mood }) => {
         <path d="M 42 61 L 78 61" stroke={tint(chip, 25)} strokeWidth={1.2} strokeLinecap="round" />
         <circle cx={44.5} cy={64.5} r={1.6} fill={TOKENS.metal} {...thin} />
         <g className="rpg-vlsi-bot-chest" fill="none" stroke={palette.glow} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-          {/* gate plate with its lead to the left, an insulating gap, the three channel segments, drain on top, source below; the source arrow points into the channel (n-channel) */}
+          {/* gate plate with its lead to the left, an insulating gap, the three channel segments, drain on top, source below; the source arrow points out of the channel (n-channel, 3-terminal symbol) */}
           <path d="M 53.5 68 L 53.5 82 M 53.5 75 L 46.5 75" />
           <path d="M 56 68 L 56 71.5 M 56 73.5 L 56 76.5 M 56 78.5 L 56 82" />
           <path d="M 56 70 L 68 70 L 68 66 M 56 80 L 68 80 L 68 84" />
