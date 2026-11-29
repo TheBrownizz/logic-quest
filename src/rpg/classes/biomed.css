@@ -72,7 +72,7 @@
 .rpg-biomed-hog-lid { transform: scaleY(0); transform-box: fill-box; transform-origin: 50% 0%; }
 .rpg-animate .rpg-biomed-tip { animation: rpg-biomed-bead 4.2s ease-in-out infinite; }
 @keyframes rpg-biomed-bead { 0%, 70%, 100% { opacity: 1; } 80% { opacity: .2; } }
-.rpg-animate .is-idle .rpg-biomed-hog-body { animation: rpg-biomed-breathe 1.67s ease-in-out infinite; transform-origin: 50% 100%; }
+.rpg-animate .is-idle .rpg-biomed-hog-body { animation: rpg-biomed-breathe 3.6s ease-in-out infinite; transform-origin: 50% 100%; }
 @keyframes rpg-biomed-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.015, 1.03); } }
 .rpg-animate .rpg-biomed-hog-lid { animation: rpg-biomed-hog-blink 5.5s infinite; }
 @keyframes rpg-biomed-hog-blink { 0%, 90%, 100% { transform: scaleY(0); } 93% { transform: scaleY(1); } }
