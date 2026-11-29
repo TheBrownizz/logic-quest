@@ -13,3 +13,66 @@
     --rpg-device-glow: #e0b21a;
   }
 }
+
+/* background: charge carriers drift along the conduit under the ceiling */
+.rpg-animate .rpg-device-drift { animation: rpg-device-drift 1.8s linear infinite; }
+@keyframes rpg-device-drift { to { stroke-dashoffset: -15.1; } }
+
+/* band diagram: an electron slides down the conduction-band slope of the junction */
+.rpg-animate .rpg-device-carrier { animation: rpg-device-carrier 6s linear infinite; }
+@keyframes rpg-device-carrier {
+  0% { transform: translate(0, 0); opacity: 0; }
+  6% { opacity: 1; }
+  30% { transform: translate(22px, 0); }
+  50% { transform: translate(32px, 6px); }
+  62% { transform: translate(42px, 12px); }
+  88% { transform: translate(66px, 12px); opacity: 1; }
+  96%, 100% { transform: translate(66px, 12px); opacity: 0; }
+}
+
+/* I-V curve: the tracer's spot sweeps along the top output curve, V_DS rising (hidden where offset-path is unsupported, so it never sits on the bezel) */
+.rpg-device-trace { opacity: 0; }
+@supports (offset-path: path('M 0 0')) { .rpg-device-trace { opacity: 1; } }
+.rpg-animate .rpg-device-trace { animation: rpg-device-trace 4.5s ease-in-out infinite; offset-rotate: 0deg; }
+@keyframes rpg-device-trace { 0% { offset-distance: 0%; } 85%, 100% { offset-distance: 100%; } }
+
+/* furnace: the heater coils glow and breathe at temperature */
+.rpg-animate .rpg-device-coils { animation: rpg-device-heat 3.2s ease-in-out infinite; }
+@keyframes rpg-device-heat { 0%, 100% { opacity: .62; } 50% { opacity: 1; } }
+
+/* SEM: the image is built by the raster scan, line by line; then it starts over */
+.rpg-animate .rpg-device-unscanned { animation: rpg-device-raster 6s linear infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes rpg-device-raster { 0% { transform: scaleY(1); } 80%, 94% { transform: scaleY(0); } 94.1%, 100% { transform: scaleY(1); } }
+.rpg-animate .rpg-device-scanline { animation: rpg-device-scanline 6s linear infinite; }
+@keyframes rpg-device-scanline { 0% { transform: translateY(0); opacity: 1; } 80% { transform: translateY(16.6px); opacity: 1; } 80.1%, 100% { transform: translateY(16.6px); opacity: 0; } }
+
+/* ingot: a glint travels along the polished crystal */
+.rpg-animate .rpg-device-glint { animation: rpg-device-glint 4.5s ease-in-out infinite; }
+@keyframes rpg-device-glint { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: .85; } 80% { opacity: .85; } 100% { transform: translate(-30px, -15px); opacity: 0; } }
+
+/* cryostat: boil-off vapour rises from the vent and fades */
+.rpg-animate .rpg-device-mist circle { animation: rpg-device-mist 3.3s ease-out infinite; transform-box: fill-box; transform-origin: 50% 50%; }
+@keyframes rpg-device-mist { 0% { transform: translateY(0) scale(.6); opacity: 0; } 25% { opacity: .8; } 100% { transform: translateY(-16px) scale(1.5); opacity: 0; } }
+
+/* the electron: idle bounces and squashes on landing; react hops high with a spin of the orbit; celebrate bounces high and sparkles */
+.rpg-device-e-lids ellipse { transform: scaleY(0); transform-box: fill-box; transform-origin: 50% 0%; }
+.rpg-device-e-sparks { opacity: 0; }
+.rpg-device-e-hop { transform-box: fill-box; transform-origin: 50% 100%; }
+.rpg-animate .rpg-device-e-lids ellipse { animation: rpg-device-blink 4.6s infinite; }
+@keyframes rpg-device-blink { 0%, 92%, 100% { transform: scaleY(0); } 95% { transform: scaleY(1); } }
+.rpg-animate .is-idle .rpg-device-e-hop { animation: rpg-device-bounce 1.9s ease-in-out infinite; }
+@keyframes rpg-device-bounce {
+  0%, 100% { transform: translateY(0) scale(1.08, .9); }
+  14% { transform: translateY(-2px) scale(.96, 1.05); }
+  50% { transform: translateY(-9px) scale(1, 1); }
+  86% { transform: translateY(-2px) scale(.96, 1.05); }
+}
+.rpg-animate .is-react .rpg-device-e-hop { animation: rpg-device-leap .6s ease-out 2; }
+@keyframes rpg-device-leap { 0%, 100% { transform: translateY(0) scale(1.1, .88); } 40% { transform: translateY(-14px) scale(.95, 1.08); } }
+.rpg-animate .is-react .rpg-device-e-arms { animation: rpg-device-wiggle .3s ease-in-out 4; transform-box: fill-box; transform-origin: 50% 50%; }
+@keyframes rpg-device-wiggle { 50% { transform: translateY(-3px); } }
+.rpg-animate .is-celebrate .rpg-device-e-hop { animation: rpg-device-leap .7s ease-out infinite; }
+.is-celebrate .rpg-device-e-sparks { opacity: 1; }
+.rpg-animate .is-celebrate .rpg-device-e-sparks path { animation: rpg-device-twinkle .8s ease-in-out infinite; }
+.rpg-animate .is-celebrate .rpg-device-e-sparks path:nth-child(2n) { animation-delay: -.4s; }
+@keyframes rpg-device-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
