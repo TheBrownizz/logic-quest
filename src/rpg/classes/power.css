@@ -13,3 +13,60 @@
     --rpg-power-glow: #2aa7e0;
   }
 }
+
+/* background: the cooling tower's plume rises, widens and thins out */
+.rpg-animate .rpg-power-plume circle { animation: rpg-power-plume 6s ease-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes rpg-power-plume { 0% { transform: translateY(0) scale(.5); opacity: 0; } 20% { opacity: .9; } 100% { transform: translateY(-30px) scale(1.6); opacity: 0; } }
+
+/* grid panel: power flows from the generator along the line to the feeders */
+.rpg-animate .rpg-power-flow { animation: rpg-power-flow 1.6s linear infinite; }
+@keyframes rpg-power-flow { to { stroke-dashoffset: -8; } }
+
+/* breaker panel: the ammeter needles follow a changing load */
+.rpg-animate .rpg-power-needle { animation: rpg-power-needle 5s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 50%; }
+@keyframes rpg-power-needle { 0%, 100% { transform: rotate(-14deg); } 35% { transform: rotate(18deg); } 65% { transform: rotate(4deg); } }
+
+/* transformer: the magnetic flux circulates round the core */
+.rpg-animate .rpg-power-flux { animation: rpg-power-flux 2.2s linear infinite; }
+@keyframes rpg-power-flux { to { stroke-dashoffset: -9.1; } }
+
+/* Tesla coil: streamers flash out of the toroid, each on its own beat (never more than about 3 per second) */
+.rpg-power-arc { opacity: 0; }
+.rpg-animate .rpg-power-arc { animation: rpg-power-arc 2.4s steps(1, end) infinite; }
+.rpg-animate .rpg-power-arc-1 { animation-delay: -.6s; }
+.rpg-animate .rpg-power-arc-2 { animation-delay: -1.3s; }
+.rpg-animate .rpg-power-arc-3 { animation-delay: -1.9s; }
+@keyframes rpg-power-arc { 0% { opacity: 1; } 12% { opacity: 0; } 22% { opacity: .85; } 32% { opacity: 0; } }
+
+/* generator: the rotor turns inside the stator */
+.rpg-power-rotor, .rpg-power-rotor-w { transform-box: view-box; transform-origin: 0 0; }
+.rpg-animate .rpg-power-rotor { animation: rpg-power-turn 3.6s linear infinite; }
+@keyframes rpg-power-turn { to { transform: rotate(360deg); } }
+
+/* wind turbine: the rotor turns steadily */
+.rpg-animate .rpg-power-rotor-w { animation: rpg-power-turn 7s linear infinite; }
+
+/* the golem: idle breathes (eyes and bolt glow, a slow bob); react shakes its head and flashes the bolt; celebrate raises its fists and hops */
+.rpg-power-golem-lids rect { transform: scaleY(0); transform-box: fill-box; transform-origin: 50% 0%; }
+.rpg-power-golem-sparks { opacity: 0; }
+.rpg-power-golem-head, .rpg-power-golem-hop, .rpg-power-golem-arm-l, .rpg-power-golem-arm-r { transform-box: fill-box; }
+.rpg-animate .rpg-power-golem-lids rect { animation: rpg-power-blink 6s infinite; }
+@keyframes rpg-power-blink { 0%, 93%, 100% { transform: scaleY(0); } 96% { transform: scaleY(1); } }
+.rpg-animate .is-idle .rpg-power-golem-hop { animation: rpg-power-bob 4.2s ease-in-out infinite; }
+@keyframes rpg-power-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.2px); } }
+.rpg-animate .rpg-power-golem-eyes, .rpg-animate .rpg-power-golem-chest { animation: rpg-power-pulse 3s ease-in-out infinite; }
+@keyframes rpg-power-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+.rpg-animate .rpg-power-golem-tip { animation: rpg-power-pulse 1.6s ease-in-out infinite; }
+.rpg-animate .is-react .rpg-power-golem-head { animation: rpg-power-shake 1.2s ease-in-out; transform-origin: 50% 100%; }
+@keyframes rpg-power-shake { 0%, 100% { transform: rotate(0deg); } 20% { transform: rotate(-9deg); } 45% { transform: rotate(8deg); } 70% { transform: rotate(-5deg); } }
+.rpg-animate .is-react .rpg-power-golem-chest { animation: rpg-power-flash .3s ease-in-out 4; }
+@keyframes rpg-power-flash { 50% { opacity: .15; } }
+.rpg-animate .is-celebrate .rpg-power-golem-hop { animation: rpg-power-hop .8s ease-out infinite; }
+@keyframes rpg-power-hop { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-6px); } }
+.rpg-animate .is-celebrate .rpg-power-golem-arm-l { animation: rpg-power-raise-l .4s ease-in-out infinite alternate; transform-origin: 50% 0%; }
+.rpg-animate .is-celebrate .rpg-power-golem-arm-r { animation: rpg-power-raise-r .4s ease-in-out infinite alternate; transform-origin: 50% 0%; }
+@keyframes rpg-power-raise-l { from { transform: rotate(145deg); } to { transform: rotate(165deg); } }
+@keyframes rpg-power-raise-r { from { transform: rotate(-145deg); } to { transform: rotate(-165deg); } }
+.is-celebrate .rpg-power-golem-sparks { opacity: 1; }
+.rpg-animate .is-celebrate .rpg-power-golem-sparks path { animation: rpg-power-pulse .6s ease-in-out infinite; }
+.rpg-animate .is-celebrate .rpg-power-golem-sparks path:nth-child(2n) { animation-delay: -.3s; }

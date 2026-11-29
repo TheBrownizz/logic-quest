@@ -13,3 +13,75 @@
     --rpg-vlsi-glow: #22c3d6;
   }
 }
+
+/* background: laminar air streams down from the ceiling filter units; the pressure needle trembles */
+.rpg-animate .rpg-vlsi-flow line { animation: rpg-vlsi-flow 4.5s linear infinite; }
+@keyframes rpg-vlsi-flow { 0% { transform: translateY(0); opacity: 0; } 25% { opacity: .9; } 100% { transform: translateY(60px); opacity: 0; } }
+.rpg-animate .rpg-vlsi-needle { animation: rpg-vlsi-needle 5s ease-in-out infinite; transform-box: view-box; transform-origin: 177px 86px; }
+@keyframes rpg-vlsi-needle { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(5deg); } }
+
+/* layout screen: the selected output net pulses */
+.rpg-animate .rpg-vlsi-net { animation: rpg-vlsi-net 2.4s ease-in-out infinite; }
+@keyframes rpg-vlsi-net { 0%, 100% { opacity: .15; } 50% { opacity: 1; } }
+
+/* die shot: an imaging scan line sweeps down the die */
+.rpg-animate .rpg-vlsi-scan { animation: rpg-vlsi-scan 5s linear infinite; }
+@keyframes rpg-vlsi-scan { from { transform: translateY(-4px); } to { transform: translateY(64px); } }
+
+/* wafer rack: the handler draws one wafer out of the open side and puts it back */
+.rpg-animate .rpg-vlsi-wafer-out { animation: rpg-vlsi-wafer-out 6s ease-in-out infinite; }
+@keyframes rpg-vlsi-wafer-out { 0%, 15%, 85%, 100% { transform: translate(0, 0); } 40%, 60% { transform: translate(19px, 9.5px); } }
+
+/* stepper: the stage steps field to field (x, then y, then back); the UV beam flashes at each stop */
+.rpg-animate .rpg-vlsi-stage { animation: rpg-vlsi-step 6s ease-in-out infinite; }
+@keyframes rpg-vlsi-step {
+  0%, 18% { transform: translate(0, 0); }
+  25%, 43% { transform: translate(4.5px, 2.2px); }
+  50%, 68% { transform: translate(0, 4.5px); }
+  75%, 93% { transform: translate(-4.5px, 2.2px); }
+  100% { transform: translate(0, 0); }
+}
+.rpg-animate .rpg-vlsi-beam { animation: rpg-vlsi-beam 6s linear infinite; }
+@keyframes rpg-vlsi-beam {
+  0% { opacity: 0; } 2%, 16% { opacity: 1; } 18%, 25% { opacity: 0; }
+  27%, 41% { opacity: 1; } 43%, 50% { opacity: 0; }
+  52%, 66% { opacity: 1; } 68%, 75% { opacity: 0; }
+  77%, 91% { opacity: 1; } 93%, 100% { opacity: 0; }
+}
+
+/* probe station: the needles come down on the pads, make contact, and lift */
+.rpg-vlsi-contact { opacity: 0; }
+.rpg-animate .rpg-vlsi-needles { animation: rpg-vlsi-probe 5s ease-in-out infinite; }
+@keyframes rpg-vlsi-probe { 0%, 30%, 100% { transform: translateY(-3px); } 45%, 75% { transform: translateY(0); } }
+.rpg-animate .rpg-vlsi-contact { animation: rpg-vlsi-contact 5s ease-in-out infinite; }
+@keyframes rpg-vlsi-contact { 0%, 42%, 78%, 100% { opacity: 0; } 48%, 72% { opacity: .95; } }
+
+/* EDA server: the activity lights blink as place and route runs */
+.rpg-animate .rpg-vlsi-led { animation: rpg-vlsi-led 1.9s steps(1, end) infinite; }
+@keyframes rpg-vlsi-led { 0% { opacity: 1; } 30% { opacity: .15; } 45% { opacity: 1; } 75% { opacity: .3; } }
+
+/* the robot: idle blinks and bobs; react tilts its head and flashes the transistor; celebrate hops, raises its arms and sparkles */
+.rpg-vlsi-bot-lids rect { transform: scaleY(0); transform-box: fill-box; transform-origin: 50% 0%; }
+.rpg-vlsi-bot-sparks { opacity: 0; }
+.rpg-vlsi-bot-head, .rpg-vlsi-bot-hop, .rpg-vlsi-bot-arm-l, .rpg-vlsi-bot-arm-r { transform-box: fill-box; }
+.rpg-animate .rpg-vlsi-bot-lids rect { animation: rpg-vlsi-blink 5s infinite; }
+@keyframes rpg-vlsi-blink { 0%, 92%, 100% { transform: scaleY(0); } 95% { transform: scaleY(1); } }
+.rpg-animate .is-idle .rpg-vlsi-bot-hop { animation: rpg-vlsi-bob 3.6s ease-in-out infinite; }
+@keyframes rpg-vlsi-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.5px); } }
+.rpg-animate .rpg-vlsi-bot-bulb { animation: rpg-vlsi-bulb 2.4s ease-in-out infinite; }
+@keyframes rpg-vlsi-bulb { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
+.rpg-animate .is-react .rpg-vlsi-bot-head { animation: rpg-vlsi-tilt 1.2s ease-in-out; transform-origin: 50% 100%; }
+@keyframes rpg-vlsi-tilt { 0%, 100% { transform: rotate(0deg); } 30% { transform: rotate(-14deg); } 65% { transform: rotate(9deg); } }
+.rpg-animate .is-react .rpg-vlsi-bot-chest { animation: rpg-vlsi-chest .3s ease-in-out 4; }
+@keyframes rpg-vlsi-chest { 50% { opacity: .2; } }
+.rpg-animate .is-react .rpg-vlsi-bot-hop { animation: rpg-vlsi-hop .6s ease-out 2; }
+@keyframes rpg-vlsi-hop { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-6px); } }
+.rpg-animate .is-celebrate .rpg-vlsi-bot-hop { animation: rpg-vlsi-hop .7s ease-out infinite; }
+.rpg-animate .is-celebrate .rpg-vlsi-bot-arm-l { animation: rpg-vlsi-wave-l .35s ease-in-out infinite alternate; transform-origin: 50% 0%; }
+.rpg-animate .is-celebrate .rpg-vlsi-bot-arm-r { animation: rpg-vlsi-wave-r .35s ease-in-out infinite alternate; transform-origin: 50% 0%; }
+@keyframes rpg-vlsi-wave-l { from { transform: rotate(140deg); } to { transform: rotate(165deg); } }
+@keyframes rpg-vlsi-wave-r { from { transform: rotate(-140deg); } to { transform: rotate(-165deg); } }
+.is-celebrate .rpg-vlsi-bot-sparks { opacity: 1; }
+.rpg-animate .is-celebrate .rpg-vlsi-bot-sparks path { animation: rpg-vlsi-twinkle .8s ease-in-out infinite; }
+.rpg-animate .is-celebrate .rpg-vlsi-bot-sparks path:nth-child(2n) { animation-delay: -.4s; }
+@keyframes rpg-vlsi-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
